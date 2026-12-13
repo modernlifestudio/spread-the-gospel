@@ -1,0 +1,10 @@
+import { autoplay } from '../src/engine/autoplay';
+import { ORIGINS, REGIONS } from '../src/content/data';
+import { yearAt, ERA_BONUS, eraIndexForYear } from '../src/engine/game';
+import { ERAS } from '../src/content/data';
+const O = ORIGINS.filter((o) => o.ancient);
+const runs = Array.from({ length: 40 }, (_, i) => autoplay({ strategy: 'smart', seed: 1000 + i * 31, difficulty: 'missionary', origin: O[i % O.length].id })).filter((s) => s.status === 'won');
+const med = (xs: number[]) => { const a = xs.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+const rows = REGIONS.map((r) => { const d = med(runs.map((s) => s.regions[r.id].firstLitDay!)); const y = Math.round(yearAt('campaign', d)); return { r: r.name, d, y, era: ERAS[eraIndexForYear(y)].name }; }).sort((a, b) => a.d - b.d);
+console.log('wins', runs.length); for (const x of rows) console.log(x.r.padEnd(30), 'tick', String(x.d).padStart(5), ' ', x.y < 1000 ? 'AD ' + x.y : x.y, ' ', x.era);
+void ERA_BONUS;
