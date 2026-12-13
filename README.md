@@ -2,7 +2,7 @@
 
 Original iOS strategy game by Modern Life Studio. Carry the Gospel from Jerusalem in AD 33 through five eras — Early Church, Christendom & Print, Broadcast, Digital and Future Horizon — and illuminate every region of the world before Secular Drift overwhelms the mission.
 
-Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, TypeScript 5.6, react-native-svg 15.8, AsyncStorage, Vitest. Bundle ID `com.modernlifestudio.spreadthegospel`, version **1.0.0 (2)**.
+Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, TypeScript 5.6, react-native-svg 15.8, AsyncStorage, Vitest. Bundle ID `com.modernlifestudio.spreadthegospel`, version **1.0.0 (3)**.
 
 ## Layout
 - `src/content/data.ts`: 14 regions, **5 eras**, **42 era-gated gifts** (Outreach 16 / Mercy 14 / Steadfast 12), origins, 3 modes, difficulties, feasts, regional missions.
@@ -13,11 +13,11 @@ Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, Typ
 - `App.tsx` + `src/ui/`: title, mission setup, live map with era banner, gifts, region inspector with Regional Missions, regions list, chronicle, events, era-unlocked card, tutorial, victory/defeat, settings.
 
 ## Modes
-1. **The Great Commission** (default) — AD 33 → Future Horizon across all five eras (~5–6 minutes at 2×).
+1. **The Great Commission** (default) — AD 33 → Future Horizon across all five eras (~16 minutes at 1×, ~8 minutes at 2×; tune with scripts/tune.ts, first-lit report scripts/first-lit.ts).
 2. **Quick Modern Run** — start in 2027 with the web and flights unlocked.
 3. **Age of Renewal** — unlock after a Missionary win; faith is everywhere but fading fast in 2040.
 
 ## Commands
-`npm test` · `npx tsc --noEmit` · `npm run balance` · `npx expo export --platform ios` · visual QA: export web to `dist-web`, serve on port 8793, `PORT=8793 node scripts/qa-v2.cjs`.
+`npm test` · `npx tsc --noEmit` · `npm run balance` · `npx expo export --platform ios` · visual QA: export web to `dist-web`, serve on port 8796, `PORT=8796 node scripts/qa-v3.cjs` (states from scripts/qa-states-v3.ts).
 
 Repository: modernlifestudio/spread-the-gospel (private). Internal TestFlight builds come from `.github/workflows/ios-release.yml` (manual run); see the `ci` folder.

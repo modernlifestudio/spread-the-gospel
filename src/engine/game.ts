@@ -2,7 +2,7 @@
 import { BASE_MODS, DIFFICULTIES, ERAS, ERA_IDX, EVENTS, FEASTS, GIFTS, GIFT_BY_ID, MISSIONS, ORIGIN_BY_ID, REGIONS, REGION_BY_ID, RANKS, SCENARIO_BY_ID, type Difficulty, type EraDef, type EventDef, type MissionId, type Mods, type RegionId, type ScenarioId } from '../content/data';
 import { REGION_DOTS } from '../content/mapdots';
 
-export interface RegionState { f: number; reached: boolean; persecution: number; lit: boolean; litDay?: number; mile: number; boostUntil: number; shieldUntil: number; }
+export interface RegionState { f: number; reached: boolean; persecution: number; lit: boolean; litDay?: number; firstLitDay?: number; mile: number; boostUntil: number; shieldUntil: number; }
 export interface Spark { id: number; region: RegionId; dot: number; value: number; expires: number; blessed: boolean; }
 export interface Route { from: RegionId; to: RegionId; kind: 'land' | 'sea' | 'air' | 'digital' | 'mission'; day: number; }
 export interface GameState {
@@ -12,7 +12,7 @@ export interface GameState {
   pending: { id: string; region?: RegionId } | null; nextEvent: number; lastEvent: number; seenEvents: string[];
   era: number; eraNotice: number | null; feastIdx: number;
   buff: { amount: number; until: number }; status: 'playing' | 'won' | 'lost';
-  stats: { sparks: number; graceEarned: number; events: number; peakDrift: number; feasts: number; missions: number; eraDays: number[] };
+  stats: { sparks: number; graceEarned: number; events: number; peakDrift: number; feasts: number; missions: number; eraDays: number[]; decisions?: number[] };
 }
 export const TICK_MS = { 1: 400, 2: 200 } as const;
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -44,7 +44,7 @@ export function newGame(o: { origin: string; scenario?: ScenarioId; difficulty?:
   const era = eraIndexForYear(sc.startYear);
   const s: GameState = { v: 2, seed, rng: seed, day: 0, scenario, difficulty: o.difficulty ?? 'missionary', origin: origin.id, grace: 4 + (origin.grace ?? 0), graceFrac: 0, drift: sc.driftStart,
     regions, owned: [], sparks: [], nextSpark: 1, ticker: [], routes: [], pending: null, nextEvent: 70, lastEvent: 0, seenEvents: [], era, eraNotice: null, feastIdx: 0, buff: { amount: 0, until: 0 }, status: 'playing',
-    stats: { sparks: 0, graceEarned: 0, events: 0, peakDrift: sc.driftStart, feasts: 0, missions: 0, eraDays: [0] } };
+    stats: { sparks: 0, graceEarned: 0, events: 0, peakDrift: sc.driftStart, feasts: 0, missions: 0, eraDays: [0], decisions: [] } };
   s.sparks.push({ id: s.nextSpark++, region: origin.region, dot: 0, value: 2, expires: 45, blessed: false });
   news(s, 'A small community of believers gathers in ' + origin.city + '. The mission begins.');
   return s;
@@ -59,7 +59,7 @@ export function mods(s: GameState): Mods {
   m.secRes = Math.min(m.secRes, 0.85); m.persRes = Math.min(m.persRes, 0.9); m.driftSlow = Math.min(m.driftSlow, 0.7); m.keep = Math.min(m.keep, 0.8); m.oceanic = Math.min(1, m.oceanic);
   return m;
 }
-export function giftCost(s: GameState, id: string): number { const g = GIFT_BY_ID[id]; return g ? g.cost + Math.round(s.owned.length * CE) : 999; }
+export function giftCost(s: GameState, id: string): number { const g = GIFT_BY_ID[id]; return g ? g.cost + Math.round(s.owned.length * TUNE.ce) : 999; }
 export function giftEraOpen(s: GameState, id: string): boolean { const g = GIFT_BY_ID[id]; return !!g && ERA_IDX[g.era] <= s.era; }
 export function giftAvailable(s: GameState, id: string): boolean { const g = GIFT_BY_ID[id]; if (!g || !giftEraOpen(s, id)) return false; return g.requires.every((r) => s.owned.includes(r)); }
 export function canBuy(s: GameState, id: string): boolean { return s.status === 'playing' && !s.owned.includes(id) && giftAvailable(s, id) && s.grace >= giftCost(s, id); }
@@ -73,10 +73,13 @@ export const litCount = (s: GameState) => REGIONS.filter((r) => s.regions[r.id].
 export function receptivity(s: GameState, id: RegionId, m = mods(s)): number { const r = REGION_BY_ID[id]; const sec = r.secular * eraOf(s).secScale; return clamp((1 - sec * (1 - m.secRes)) * (1 + m.poor * (1 - r.wealth) + m.rich * r.wealth), 0.05, 2.5); }
 export function driftRate(s: GameState, m = mods(s)): number {
   const sc = scen(s); const g = regionAvgPct(s); const e = eraOf(s);
-  return e.driftBase * DB * (1 + DRIFT_FAITH * g) * sc.driftMult * diff(s).driftMult * (1 - m.driftSlow);
+  return (sc.eraDrift?.[s.era] ?? e.driftBase) * TUNE.db * (1 + TUNE.driftFaith * g) * sc.driftMult * diff(s).driftMult * (1 - m.driftSlow);
 }
 /** Tuned by scripts/balance.ts (40 runs per difficulty). */
-const DRIFT_FAITH = 0.5, DB = 1.37, CE = 1.5;
+/** Global balance knobs, tuned with scripts/tune.ts and scripts/balance.ts. */
+export const TUNE = { driftFaith: 1, db: 1.37, ce: 1.2 };
+/** Decision log: ticks at which the player faced an event or era card (for pacing checks). */
+export function decisionDays(s: GameState): number[] { return s.stats.decisions ?? []; }
 /** Can a sea link join these two regions right now? */
 function seaOk(a: RegionId, b: RegionId, m: Mods) { const A = REGION_BY_ID[a], B = REGION_BY_ID[b]; if (!A.sea || !B.sea) return false; return !(A.newWorld || B.newWorld) || m.oceanic > 0; }
 
@@ -134,14 +137,14 @@ export function tick(s: GameState): void {
   // 1. Growth within reached regions
   for (const r of REGIONS) {
     const st = s.regions[r.id]; if (!st.reached) continue;
-    let g = 0.0023 * era.growth * (sc.growthMult ?? 1) * m.spread * df.growth * receptivity(s, r.id, m);
+    let g = 0.0023 * (sc.eraGrowth?.[s.era] ?? era.growth) * (sc.growthMult ?? 1) * m.spread * df.growth * receptivity(s, r.id, m);
     if (s.day < st.boostUntil) g *= 1 + MISSIONS.boost.amount;
     if (st.persecution > 0) { g *= 0.2 + 0.8 * m.persRes; st.f -= st.f * 0.0012 * (1 - m.persRes); st.persecution--; if (st.persecution === 0) news(s, 'Persecution eases in ' + r.name + '. Churches reopen.'); }
     st.f += g * Math.max(st.f, 0.004) * (1 - st.f);
     st.f -= st.f * Math.pow(s.drift / 100, 2) * 0.0035 * r.secular * era.secScale * (1 - m.keep);
     st.f = clamp(st.f, 0.001, 0.995);
     const mile = Math.floor(st.f * 4); if (mile > st.mile) { st.mile = mile; if (mile >= 1 && mile <= 2) news(s, MILESTONE[mile](r.name)); }
-    if (!st.lit && st.f >= df.target) { st.lit = true; st.litDay = s.day; news(s, r.name + ' is illuminated! ' + r.patron + ' is named its patron.'); addGrace(s, 4); }
+    if (!st.lit && st.f >= df.target) { st.lit = true; st.litDay = s.day; if (st.firstLitDay === undefined) st.firstLitDay = s.day; news(s, r.name + ' is illuminated! ' + r.patron + ' is named its patron.'); addGrace(s, 4); }
     else if (st.lit && st.f < df.target - 0.05) { st.lit = false; news(s, 'Faith is cooling in ' + r.name + '.'); }
     if (st.persecution === 0 && s.day >= st.shieldUntil && st.f > 0.03 && rand(s) < 0.0008 * r.hostility * sc.persMult * era.persMult * (1 - m.persRes * 0.5)) { st.persecution = Math.round((60 + rand(s) * 70) * (1 - m.persRes * 0.6)); news(s, 'Persecution wave in ' + r.name + ': believers meet in secret.'); }
   }
@@ -176,7 +179,7 @@ export function tick(s: GameState): void {
   }
   // 6. Events: historic moments fire when their year arrives; other events at a steady rhythm
   const anchored = s.day - s.lastEvent >= 55 ? dueHistoric(s) : undefined;
-  if (anchored || s.day >= s.nextEvent) { const e = anchored ?? pickEvent(s); s.nextEvent = s.day + 95 + Math.floor(rand(s) * 45); if (e) { s.lastEvent = s.day; s.pending = { id: e.id, region: eventTarget(s, e) }; } }
+  if (anchored || s.day >= s.nextEvent) { const e = anchored ?? pickEvent(s); s.nextEvent = s.day + 95 + Math.floor(rand(s) * 45); if (e) { s.lastEvent = s.day; s.pending = { id: e.id, region: eventTarget(s, e) }; (s.stats.decisions ??= []).push(s.day); } }
   // 7. Win / loss
   if (REGIONS.every((r) => s.regions[r.id].lit)) { s.status = 'won'; news(s, 'The whole world is illuminated. Glory to God!'); }
   else if (s.drift >= 100) { s.status = 'lost'; news(s, 'Secular Drift has overwhelmed the mission. The light grows dim.'); }

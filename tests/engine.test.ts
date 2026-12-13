@@ -121,11 +121,24 @@ describe('balance simulations (campaign)', () => {
   const cache: Record<string, E.GameState[]> = {}; const R = (st: 'smart' | 'casual' | 'random' | 'idle', d: 'pilgrim' | 'missionary' | 'apostle') => (cache[st + d] ??= run(st, d));
   it('doing nothing always loses on every difficulty', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('idle', d))).toBe(0); });
   it('random buying wins about 25-50% on Missionary', () => { const r = rate(R('random', 'missionary')); expect(r).toBeGreaterThanOrEqual(0.2); expect(r).toBeLessThanOrEqual(0.55); });
-  it('smart play wins about 80-95% on Missionary and 60-85% on Apostle', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.8); expect(m).toBeLessThanOrEqual(0.98); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.6); expect(a).toBeLessThanOrEqual(0.85); });
+  it('smart play wins about 80-95% on Missionary and 60-85% on Apostle', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.8); expect(m).toBeLessThanOrEqual(0.95); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.62); expect(a).toBeLessThanOrEqual(0.82); });
   it('scales difficulty and rewards a plan over random choices', () => { expect(rate(R('smart', 'pilgrim'))).toBeGreaterThanOrEqual(rate(R('smart', 'missionary'))); expect(rate(R('smart', 'missionary'))).toBeGreaterThan(rate(R('random', 'missionary')) + 0.3); expect(rate(R('smart', 'apostle'))).toBeGreaterThan(rate(R('random', 'apostle'))); });
-  it('is well paced: wins take 5 to 9 minutes at 2x and end in the Digital Era or later', () => {
-    const wins = R('smart', 'missionary').filter((s) => s.status === 'won'); const mins = wins.map((s) => (s.day * E.TICK_MS[2]) / 60000); const avg = mins.reduce((a, b) => a + b, 0) / mins.length;
-    expect(avg).toBeGreaterThanOrEqual(5); expect(avg).toBeLessThan(9); expect(wins.filter((s) => s.era >= 3).length / wins.length).toBeGreaterThanOrEqual(0.8);
+  it('is well paced: wins take 8 to 10 minutes at 2x (15 to 20 at 1x) and give the Future Horizon real play time', () => {
+    const wins = R('smart', 'missionary').filter((s) => s.status === 'won'); const avgDays = wins.reduce((a, s) => a + s.day, 0) / wins.length;
+    const m2 = (avgDays * E.TICK_MS[2]) / 60000, m1 = (avgDays * E.TICK_MS[1]) / 60000;
+    expect(m2).toBeGreaterThanOrEqual(7.8); expect(m2).toBeLessThanOrEqual(10); expect(m1).toBeGreaterThanOrEqual(15); expect(m1).toBeLessThanOrEqual(20);
+    const fut = E.eraStartDay('campaign', 4); expect(wins.filter((s) => s.era === 4 && s.day - fut >= 150).length / wins.length).toBeGreaterThanOrEqual(0.8);
+    for (let i = 1; i < 5; i++) { const len = E.eraStartDay('campaign', i) - E.eraStartDay('campaign', i - 1); expect(len).toBeGreaterThanOrEqual(400); expect(len).toBeLessThanOrEqual(650); }
+  });
+  it('lights regions progressively through the eras, starting in the Early Church or Christendom', () => {
+    const wins = R('smart', 'missionary').filter((s) => s.status === 'won'); const perEra = [0, 0, 0, 0, 0]; let earlyFirst = 0;
+    for (const s of wins) { const firsts = REGIONS.map((r) => s.regions[r.id].firstLitDay!).sort((a, b) => a - b); if (E.eraIndexForYear(E.yearAt('campaign', firsts[0])) <= 1) earlyFirst++; for (const t of firsts) perEra[E.eraIndexForYear(E.yearAt('campaign', t))]++; }
+    expect(earlyFirst / wins.length).toBeGreaterThanOrEqual(0.75);
+    const avg = perEra.map((x) => x / wins.length); for (let i = 1; i < 5; i++) expect(avg[i]).toBeGreaterThanOrEqual(1.5); expect(Math.max(...avg)).toBeLessThanOrEqual(6);
+  });
+  it('spreads decisions across the whole run with no long dead stretches', () => {
+    for (const s of R('smart', 'missionary')) { const d = [0, ...(s.stats.decisions ?? []), ...s.stats.eraDays.filter((x) => x > 0), s.day].sort((a, b) => a - b); let gap = 0; for (let i = 1; i < d.length; i++) gap = Math.max(gap, d[i] - d[i - 1]); expect(gap).toBeLessThanOrEqual(150);
+      const perEra = [0, 0, 0, 0, 0]; for (const t of s.stats.decisions ?? []) perEra[E.eraIndexForYear(E.yearAt('campaign', t))]++; if (s.status === 'won') for (let i = 0; i < 4; i++) expect(perEra[i]).toBeGreaterThanOrEqual(3); }
   });
   it('uses regions missions and meets many events in a run', () => { const xs = R('smart', 'missionary'); expect(xs.reduce((a, s) => a + s.stats.missions, 0) / xs.length).toBeGreaterThan(5); expect(xs.reduce((a, s) => a + s.stats.events, 0) / xs.length).toBeGreaterThan(15); });
   it('keeps the bonus modes winnable but challenging', () => { expect(rate(run('smart', 'missionary', 'modern'))).toBeGreaterThanOrEqual(0.8); expect(rate(run('idle', 'missionary', 'modern'))).toBe(0); expect(rate(run('smart', 'pilgrim', 'renewal'))).toBeGreaterThanOrEqual(0.8); expect(rate(run('idle', 'pilgrim', 'renewal'))).toBe(0); });
@@ -133,13 +146,13 @@ describe('balance simulations (campaign)', () => {
 });
 
 describe('app shell', () => {
-  it('uses the Spread the Gospel name throughout with build 2, and no old name, disease or AI wording', () => {
+  it('uses the Spread the Gospel name throughout with build 3, and no old name, disease or AI wording', () => {
     const files: string[] = []; const walk = (d: string) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(tsx?|json)$/.test(f)) files.push(p); } };
     walk('src'); files.push('App.tsx', 'app.json', 'package.json');
     const text = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n').toLowerCase();
     for (const bad of ['lux mundi', 'luxmundi', 'lux-mundi', 'plague', 'virus', 'infect', 'pandemic', 'pathogen', 'contagion', 'artificial intelligence']) expect(text).not.toContain(bad);
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
-    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('2'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
+    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('3'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
     const appTsx = fs.readFileSync('App.tsx', 'utf8'); expect(appTsx).toContain('Christian World Strategy Game'); expect(appTsx).toContain('era-banner'); expect(appTsx).toContain('era-unlocked');
   });
   it('ships an opaque 1024x1024 app icon', () => {
