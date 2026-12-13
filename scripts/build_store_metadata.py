@@ -25,7 +25,7 @@ L=['# Spread the Gospel 1.0.0 (4): App Store metadata (en-GB primary, add en-US)
 '## Name (both locales)\n'+meta['name']+'\n','## Subtitle (both locales)\n'+meta['subtitle']+'\n','## Keywords, en-GB\n'+meta['keywords_en-GB']+'\n','## Keywords, en-US\n'+meta['keywords_en-US']+'\n',
 '## Promotional text (both locales)\n'+meta['promo']+'\n','## Description (both locales; same text as description.txt)\n'+desc+'\n',
 "## What's New (both locales)\n"+meta['whats_new']+"\n\nApple does not show What's New on a first version; keep it ready for 1.0.1.\n",
-'## URLs\n- Support URL: https://modernlife.studio (email hello@modernlife.studio)\n- Privacy Policy URL: https://modernlife.studio/privacy-policy/ (HTTP 200 on 13 Dec 2026)\n- Terms: https://modernlife.studio/terms/ (HTTP 200 on 13 Dec 2026)\n- Copyright: 2026 Modern Life Studio\n',
+'## URLs\n- Support URL: https://modernlife.studio/contact/ (HTTP 200 on 13 Dec 2026; email hello@modernlife.studio)\n- Privacy Policy URL: https://modernlife.studio/privacy-policy/ (HTTP 200 on 13 Dec 2026)\n- Terms: https://modernlife.studio/terms/ (HTTP 200 on 13 Dec 2026)\n- Copyright: 2026 Modern Life Studio\n',
 '## Verification\n| Field | Length | Limit | OK |\n|---|---|---|---|']+['| %s | %d | %d | %s |'%c for c in checks]+['\nAlso checked: the banned-word check passed across the package, no space after commas, no duplicate keywords, no keyword repeats a name or subtitle word.']
 open('metadata.md','w').write('\n'.join(L)+'\n')
 I=['# In-app purchase: Full Mission Unlock (NOT yet created in App Store Connect)\n','| Field | Value |','|---|---|','| Type | Non-Consumable |',

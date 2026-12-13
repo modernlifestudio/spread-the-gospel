@@ -68,7 +68,7 @@ First release. Carry the Gospel from AD 33 through five eras of history, from Ro
 Apple does not show What's New on a first version; keep it ready for 1.0.1.
 
 ## URLs
-- Support URL: https://modernlife.studio (email hello@modernlife.studio)
+- Support URL: https://modernlife.studio/contact/ (HTTP 200 on 13 Dec 2026; email hello@modernlife.studio)
 - Privacy Policy URL: https://modernlife.studio/privacy-policy/ (HTTP 200 on 13 Dec 2026)
 - Terms: https://modernlife.studio/terms/ (HTTP 200 on 13 Dec 2026)
 - Copyright: 2026 Modern Life Studio

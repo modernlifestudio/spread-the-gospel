@@ -43,3 +43,6 @@ Rebuild: npx expo export --platform web --output-dir dist-web; serve it; npx tsx
 3. Build 1.0.0 (4) from main through the GitHub workflow and let it process.
 4. On the 1.0 version: paste metadata, add en-US locale, set categories, upload the 6.9-inch and 6.5-inch screenshots and the preview, attach the IAP, select build 4, fill age rating, App Privacy and review notes.
 5. Tom plays build 4 in TestFlight, including a sandbox purchase and restore, before submission.
+
+## Privacy policy page (13 Dec 2026, follow-up)
+/privacy-policy/ is the Catholic Prayer Life policy, so Spread the Gospel needs its own page at https://modernlife.studio/spread-the-gospel-privacy-policy/. The draft is ready in appstore/privacy-policy-spread-the-gospel.md, with publish-ready HTML in appstore/privacy-page/spread-the-gospel-privacy-policy/index.html, built from the live /president-sim-privacy-policy/ page layout. **Not published yet**: that URL returned 404 at 20:4x UK time, and the add-only publishing method (/workspace/mls-ops/modernlife-studio-add-page-howto.md) was not available. The app and package still point at /privacy-policy/ until the new page returns 200. The Support URL is now https://modernlife.studio/contact/ (HTTP 200).
