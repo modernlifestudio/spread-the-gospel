@@ -1,0 +1,263 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View, AppState, type DimensionValue } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import Svg, { Circle, G, Path, Rect, Line } from 'react-native-svg';
+import * as Haptics from 'expo-haptics';
+import * as StoreReview from 'expo-store-review';
+import { Audio } from 'expo-av';
+import { C, SERIF } from './src/ui/theme';
+import { GEO, MAP_H, MAP_W, dotsPath, litColour } from './src/ui/atlas';
+import * as E from './src/engine/game';
+import { DIFFICULTIES, GIFTS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
+import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
+
+const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/privacy-policy/', terms: 'https://modernlife.studio/terms/' };
+type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'legal'; doc: 'privacy' | 'terms' };
+const MAP_SCALE = 0.95; const VIEW_W = MAP_W * MAP_SCALE; const VIEW_H = MAP_H * MAP_SCALE;
+const pct = (f: number) => Math.round(f * 100) + '%';
+
+function T(p: { children: React.ReactNode; s?: number; c?: string; b?: boolean; serif?: boolean; center?: boolean; mt?: number; n?: number; testID?: string }) {
+  return <Text testID={p.testID} numberOfLines={p.n} style={{ fontSize: p.s ?? 15, color: p.c ?? C.ink, fontWeight: p.b ? '700' : '400', fontFamily: p.serif ? SERIF : undefined, textAlign: p.center ? 'center' : 'left', marginTop: p.mt ?? 0 }}>{p.children}</Text>;
+}
+function Btn(p: { label: string; onPress: () => void; kind?: 'gold' | 'blue' | 'quiet'; disabled?: boolean; testID?: string; flex?: boolean; small?: boolean }) {
+  const k = p.kind ?? 'gold'; const bg = p.disabled ? '#D9D4C7' : k === 'gold' ? C.gold : k === 'blue' ? C.blue : C.white;
+  return <Pressable testID={p.testID} disabled={p.disabled} onPress={p.onPress} style={({ pressed }) => [{ backgroundColor: bg, borderRadius: 14, paddingVertical: p.small ? 10 : 15, paddingHorizontal: 16, alignItems: 'center', marginTop: 10, borderWidth: k === 'quiet' ? 1 : 0, borderColor: C.line, opacity: pressed ? 0.8 : 1 }, p.flex ? { flex: 1 } : null]}>
+    <Text style={{ color: k === 'quiet' ? C.blue : C.white, fontWeight: '700', fontSize: p.small ? 14 : 17 }}>{p.label}</Text></Pressable>;
+}
+function Bar(p: { v: number; colour: string; h?: number; testID?: string }) { return <View testID={p.testID} style={{ height: p.h ?? 8, backgroundColor: '#E9E3D6', borderRadius: 6, overflow: 'hidden', marginTop: 6 }}><View style={{ width: (Math.max(0, Math.min(100, p.v * 100)) + '%') as DimensionValue, height: '100%', backgroundColor: p.colour, borderRadius: 6 }} /></View>; }
+function Card(p: { children: React.ReactNode; style?: object; testID?: string; onPress?: () => void; selected?: boolean }) {
+  const st = [{ backgroundColor: C.white, borderRadius: 16, padding: 14, marginTop: 10, borderWidth: p.selected ? 2 : 1, borderColor: p.selected ? C.gold : C.line }, p.style];
+  return p.onPress ? <Pressable testID={p.testID} onPress={p.onPress} style={st}>{p.children}</Pressable> : <View testID={p.testID} style={st}>{p.children}</View>;
+}
+
+function WorldMap(p: { g: E.GameState | null; onRegion?: (id: RegionId) => void; onSpark?: (id: number) => void; preview?: RegionId }) {
+  const g = p.g; const day = g?.day ?? 0;
+  const layers = REGIONS.map((r) => {
+    const n = GEO[r.id].dots.length; const f = g ? g.regions[r.id].f : r.id === p.preview ? 0.35 : 0; const lit = f > 0 ? Math.max(1, Math.round(n * f)) : 0;
+    return { id: r.id, n, lit, f, persecuted: !!g && g.regions[r.id].persecution > 0 };
+  });
+  const key = layers.map((l) => l.lit).join(',');
+  const paths = useMemo(() => layers.map((l) => ({ id: l.id, dim: dotsPath(l.id, l.lit, l.n), bright: dotsPath(l.id, 0, l.lit), f: l.f, persecuted: l.persecuted })), [key, layers.map((l) => l.persecuted).join(',')]);
+  const routes = g ? g.routes.filter((x) => day - x.day < 150) : [];
+  return (<View style={{ width: VIEW_W, height: VIEW_H }}>
+    <Svg width={VIEW_W} height={VIEW_H} viewBox={'0 0 ' + MAP_W + ' ' + MAP_H}>
+      <Rect x={0} y={0} width={MAP_W} height={MAP_H} fill={C.ocean} />
+      {[1, 2, 3, 4, 5].map((i) => <Line key={'h' + i} x1={0} x2={MAP_W} y1={(MAP_H / 6) * i} y2={(MAP_H / 6) * i} stroke="#CBD9E8" strokeWidth={1} />)}
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => <Line key={'v' + i} y1={0} y2={MAP_H} x1={(MAP_W / 12) * i} x2={(MAP_W / 12) * i} stroke="#CBD9E8" strokeWidth={1} />)}
+      {paths.map((l) => <G key={l.id}><Path d={l.dim} fill={l.persecuted ? '#C9A9A3' : C.dot} />{l.bright ? <><Path d={l.bright} fill={C.amber} opacity={0.35} transform="translate(0,0)" strokeWidth={3} stroke={C.amber} /><Path d={l.bright} fill={litColour(l.f)} /></> : null}</G>)}
+      {routes.map((x, i) => { const a = GEO[x.from], b = GEO[x.to]; const mx = (a.cx + b.cx) / 2, my = Math.min(a.cy, b.cy) - 40; return <Path key={i} d={'M' + a.cx + ' ' + a.cy + ' Q' + mx + ' ' + my + ' ' + b.cx + ' ' + b.cy} stroke={C.gold} strokeWidth={2.2} strokeDasharray={x.kind === 'digital' ? '2 6' : '8 6'} fill="none" opacity={Math.max(0.2, 1 - (day - x.day) / 150)} />; })}
+      {g ? g.sparks.map((k) => { const d = GEO[k.region].dots[Math.min(k.dot, GEO[k.region].dots.length - 1)]; return <G key={k.id}><Circle cx={d[0]} cy={d[1]} r={k.blessed ? 17 : 13} fill={C.amber} opacity={0.35} /><Circle cx={d[0]} cy={d[1]} r={k.blessed ? 9 : 7} fill={k.blessed ? C.white : C.amber} stroke={C.gold} strokeWidth={2.5} /></G>; }) : null}
+    </Svg>
+    {g && p.onRegion ? REGIONS.map((r) => { const ge = GEO[r.id]; const st = g.regions[r.id]; return (
+      <Pressable key={r.id} testID={'region-' + r.id} onPress={() => p.onRegion!(r.id)} style={{ position: 'absolute', left: ge.cx * MAP_SCALE - (st.reached ? 26 : 11), top: ge.cy * MAP_SCALE - (st.reached ? 36 : 11), width: st.reached ? 52 : 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: st.lit ? C.gold : st.reached ? 'rgba(27,54,93,0.82)' : 'rgba(27,54,93,0.18)' }}>
+        <Text style={{ fontSize: 11, fontWeight: '700', color: st.reached ? C.white : C.sub }}>{st.lit ? '\u2726 ' + pct(st.f) : st.reached ? pct(st.f) : '\u2022'}</Text></Pressable>); }) : null}
+    {g && p.onSpark ? g.sparks.map((k) => { const d = GEO[k.region].dots[Math.min(k.dot, GEO[k.region].dots.length - 1)]; return <Pressable key={'s' + k.id} testID={'spark-' + k.id} accessibilityLabel="Grace Spark" onPress={() => p.onSpark!(k.id)} style={{ position: 'absolute', left: d[0] * MAP_SCALE - 24, top: d[1] * MAP_SCALE - 24, width: 48, height: 48, borderRadius: 24 }} />; }) : null}
+  </View>);
+}
+
+export default function App() { return <SafeAreaProvider><Root /></SafeAreaProvider>; }
+function Root() {
+  const [meta, setMeta] = useState<Meta>(DEFAULT_META); const [ready, setReady] = useState(false);
+  const [screen, setScreen] = useState<'title' | 'setup' | 'game'>('title');
+  const [saved, setSaved] = useState<E.GameState | null>(null);
+  const gRef = useRef<E.GameState | null>(null); const [, setFrame] = useState(0); const redraw = () => setFrame((n) => n + 1);
+  const [speed, setSpeed] = useState<0 | 1 | 2>(1); const [sheet, setSheet] = useState<Sheet>(null); const [tutorial, setTutorial] = useState(-1);
+  const [setup, setSetup] = useState<{ scenario: ScenarioId; difficulty: Difficulty; origin: string }>({ scenario: 'modern', difficulty: 'missionary', origin: 'rome' });
+  const [toast, setToast] = useState<string | null>(null); const sounds = useRef<{ chime?: Audio.Sound; bless?: Audio.Sound }>({});
+  const metaRef = useRef(meta); metaRef.current = meta;
+  useEffect(() => { (async () => { const [m, r] = await Promise.all([loadMeta(), loadRun()]); setMeta(m); setSaved(r); setReady(true);
+    try { const [a, b] = await Promise.all([Audio.Sound.createAsync(require('./assets/chime.wav')), Audio.Sound.createAsync(require('./assets/bless.wav'))]); sounds.current = { chime: a.sound, bless: b.sound }; } catch { /* audio unavailable */ } })(); }, []);
+  const updateMeta = (fn: (m: Meta) => Meta) => { const n = fn(metaRef.current); setMeta(n); saveMeta(n); };
+  const play = (k: 'chime' | 'bless') => { if (!metaRef.current.sound) return; const s = sounds.current[k]; if (s) s.replayAsync().catch(() => undefined); };
+  const buzz = (k: 'light' | 'success') => { if (!metaRef.current.haptics) return; try { (k === 'light' ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light) : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)).catch(() => undefined); } catch { /* no haptics */ } };
+  const flash = (t: string) => { setToast(t); setTimeout(() => setToast((x) => (x === t ? null : x)), 1800); };
+  const g = gRef.current;
+  const paused = speed === 0 || !!sheet || !!g?.pending || tutorial >= 0 || g?.status !== 'playing';
+  useEffect(() => {
+    if (screen !== 'game' || paused) return;
+    const id = setInterval(() => { const s = gRef.current; if (!s) return; const before = s.status; const lit = E.litCount(s); E.tick(s);
+      if (E.litCount(s) > lit) { play('bless'); buzz('success'); }
+      if (s.day % 15 === 0 || s.pending) saveRun(s);
+      if (s.status !== before) finish(s); redraw(); }, E.TICK_MS[speed === 2 ? 2 : 1]);
+    return () => clearInterval(id);
+  }, [screen, paused, speed]);
+  useEffect(() => { const sub = AppState.addEventListener('change', (st) => { if (st !== 'active' && gRef.current) { saveRun(gRef.current); setSpeed(0); } }); return () => sub.remove(); }, []);
+  const finish = (s: E.GameState) => {
+    saveRun(null); setSaved(null);
+    updateMeta((m) => { const won = s.status === 'won'; const saints = won ? Array.from(new Set([...m.saints, ...REGIONS.map((r) => r.patron)])) : Array.from(new Set([...m.saints, ...REGIONS.filter((r) => s.regions[r.id].lit).map((r) => r.patron)]));
+      return { ...m, played: m.played + 1, wins: m.wins + (won ? 1 : 0), winsBy: won ? { ...m.winsBy, [s.difficulty]: (m.winsBy[s.difficulty] ?? 0) + 1 } : m.winsBy, best: Math.max(m.best, E.score(s)), bestDays: won ? Math.min(m.bestDays ?? 99999, s.day) : m.bestDays, saints }; });
+    if (s.status === 'won' && !metaRef.current.rated) { updateMeta((m) => ({ ...m, rated: true })); setTimeout(() => { StoreReview.isAvailableAsync().then((ok) => (ok ? StoreReview.requestReview() : undefined)).catch(() => undefined); }, 2500); }
+  };
+  const start = () => { const s = E.newGame({ origin: setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
+  const resume = () => { if (!saved) return; gRef.current = saved; setSpeed(0); setScreen('game'); redraw(); };
+  const spark = (id: number) => { const s = gRef.current; if (!s) return; const k = s.sparks.find((x) => x.id === id); const v = E.collectSpark(s, id); if (v) { play(k?.blessed ? 'bless' : 'chime'); buzz('light'); flash('+' + v + ' Grace'); redraw(); } };
+  const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { play('bless'); buzz('success'); saveRun(s); redraw(); } };
+  const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { buzz('light'); saveRun(s); redraw(); } };
+  const share = async () => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; try { await Share.share({ message: msg }); } catch { flash('Sharing is not available here'); } };
+  const rate = async () => { try { if (await StoreReview.isAvailableAsync()) { await StoreReview.requestReview(); return; } } catch { /* fall through */ } const url = StoreReview.storeUrl(); if (url) Linking.openURL(url).catch(() => undefined); else flash('Thank you! Rating opens once Spread the Gospel is on the App Store'); };
+  const contact = () => Linking.openURL('mailto:' + SUPPORT.email + '?subject=Spread%20the%20Gospel').catch(() => flash(SUPPORT.email));
+
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
+  const overlay = sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
+    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} onShare={share} onRate={rate} onContact={contact} /> : <Legal doc={sheet.doc} />}
+  </SheetView> : null;
+
+  if (screen !== 'game' || !g) return (<SafeAreaView style={{ flex: 1, backgroundColor: C.parchment }}><StatusBar style="dark" />
+    {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} />
+      : <Setup meta={meta} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
+    {overlay}</SafeAreaView>);
+
+  const avg = E.regionAvgPct(g); const affordable = GIFTS.some((x) => E.canBuy(g, x.id)); const ev = E.eventDef(g);
+  return (<SafeAreaView style={{ flex: 1, backgroundColor: C.blue }} edges={['top']}><StatusBar style="light" />
+    <View style={{ flex: 1, backgroundColor: C.parchment }}>
+      <View style={st.header}>
+        <Pressable testID="menu" onPress={() => { saveRun(g); setSaved(g.status === 'playing' ? g : null); setScreen('title'); }} style={st.hbtn}><Text style={st.hbtxt}>{'\u2039'}</Text></Pressable>
+        <View style={{ flex: 1, marginLeft: 8 }}><Text style={{ color: C.amber, fontSize: 11, fontWeight: '700', letterSpacing: 2 }}>SPREAD THE GOSPEL</Text><Text testID="date" style={{ color: C.white, fontSize: 17, fontWeight: '700', fontFamily: SERIF }}>{E.dateLabel(g)}</Text></View>
+        {([0, 1, 2] as const).map((v) => <Pressable key={v} testID={'speed-' + v} onPress={() => setSpeed(v)} style={[st.speed, speed === v ? { backgroundColor: C.amber } : null]}><Text style={{ color: speed === v ? C.blue : C.white, fontWeight: '800', fontSize: 14 }}>{v === 0 ? '\u275A\u275A' : v + '\u00d7'}</Text></Pressable>)}
+        <Pressable testID="open-settings" onPress={() => setSheet({ k: 'settings' })} style={st.hbtn}><Text style={st.hbtxt}>{'\u2699'}</Text></Pressable>
+      </View>
+      <Pressable testID="ticker" onPress={() => setSheet({ k: 'chronicle' })} style={st.ticker}><Text style={{ color: C.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1.5 }}>WORLD CHRONICLE</Text><Text numberOfLines={1} style={{ color: C.ink, fontSize: 13, marginTop: 2, fontFamily: SERIF }}>{g.ticker[0]?.text ?? ''}</Text></Pressable>
+      <MapScroller g={g} onRegion={(id) => setSheet({ k: 'region', id })} onSpark={spark} />
+      <View style={{ paddingHorizontal: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <Stat label="Faithful" value={pct(avg)} testID="stat-faithful" /><Stat label="Illuminated" value={E.litCount(g) + ' / 14'} testID="stat-lit" /><Stat label="Grace" value={'\u2726 ' + g.grace} gold testID="stat-grace" />
+        </View>
+        <View style={{ marginTop: 10, backgroundColor: C.white, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: C.line }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T s={12} b c={C.sub}>SECULAR DRIFT</T><T s={12} b c={g.drift > 75 ? C.danger : C.sub} testID="drift-value">{Math.round(g.drift) + ' / 100'}</T></View>
+          <Bar v={g.drift / 100} colour={g.drift > 75 ? C.danger : C.drift} h={10} testID="drift-bar" />
+          <T s={12} c={C.sub} mt={6}>{'Light all 14 regions to ' + pct(E.diff(g).target) + ' before the Drift reaches 100.'}</T>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn flex testID="open-gifts" label={affordable ? 'Gifts of Grace \u2022' : 'Gifts of Grace'} onPress={() => setSheet({ k: 'tree', tree: 'outreach' })} />
+          <Btn flex testID="open-regions" kind="blue" label="Regions" onPress={() => setSheet({ k: 'regions' })} />
+        </View>
+        <T s={12} c={C.sub} center mt={8}>Tap golden sparks to gather Grace. Swipe the map to explore.</T>
+      </View>
+      {toast ? <View pointerEvents="none" style={st.toast}><Text style={{ color: C.blue, fontWeight: '800' }}>{toast}</Text></View> : null}
+    </View>
+    {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} /></SheetView> : null}
+    {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} /></SheetView> : null}
+    {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{(g.regions[r.id].lit ? '\u2726 ' : '') + r.name}</T><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</SheetView> : null}
+    {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{'Day ' + t.day}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
+    {ev && g.status === 'playing' && !sheet ? <View style={st.scrim}><View testID="event" style={st.modal}><T s={11} b c={C.gold}>A DECISION FOR THE MISSION</T><T s={24} serif b mt={4}>{ev.title}</T><T mt={8} c={C.sub}>{E.eventText(g, ev.body)}</T>
+      {(['a', 'b'] as const).map((c) => <Pressable key={c} testID={'choice-' + c} disabled={!E.canAfford(g, c)} onPress={() => choose(c)} style={[st.choice, !E.canAfford(g, c) ? { opacity: 0.45 } : null]}><T b s={17}>{ev[c].label}</T><T s={13} c={C.sub} mt={3}>{ev[c].line + (E.canAfford(g, c) ? '' : ' (not enough Grace)')}</T></Pressable>)}</View></View> : null}
+    {g.status !== 'playing' ? <EndScreen g={g} meta={meta} onShare={share} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
+    {tutorial >= 0 ? <Tutorial step={tutorial} onNext={() => { if (tutorial >= 2) { setTutorial(-1); updateMeta((m) => ({ ...m, tutorialDone: true })); } else setTutorial(tutorial + 1); }} /> : null}
+    {overlay}
+  </SafeAreaView>);
+}
+function MapScroller(p: { g: E.GameState; onRegion: (id: RegionId) => void; onSpark: (id: number) => void }) {
+  const ref = useRef<ScrollView>(null); const [x, setX] = useState(0); const W = 390;
+  const originRegion = ORIGINS.find((o) => o.id === p.g.origin)?.region ?? 'westernEurope';
+  useEffect(() => { const t = setTimeout(() => { const cx = Math.max(0, Math.min(VIEW_W - W, GEO[originRegion].cx * MAP_SCALE - W / 2)); ref.current?.scrollTo({ x: cx, animated: false }); setX(cx); }, 60); return () => clearTimeout(t); }, [p.g.seed]);
+  const sx = (k: E.Spark) => GEO[k.region].dots[Math.min(k.dot, GEO[k.region].dots.length - 1)][0] * MAP_SCALE;
+  const left = p.g.sparks.filter((k) => sx(k) < x + 10); const right = p.g.sparks.filter((k) => sx(k) > x + W - 10);
+  const go = (k: E.Spark) => { const nx = Math.max(0, Math.min(VIEW_W - W, sx(k) - W / 2)); ref.current?.scrollTo({ x: nx, animated: true }); setX(nx); };
+  return <View>
+    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={(e) => setX(e.nativeEvent.contentOffset.x)} style={{ flexGrow: 0 }}><WorldMap g={p.g} onRegion={p.onRegion} onSpark={p.onSpark} /></ScrollView>
+    {left.length ? <Pressable testID="sparks-left" onPress={() => go(left[0])} style={[st.edge, { left: 6 }]}><Text style={st.edgeTxt}>{'‹ ✦' + left.length}</Text></Pressable> : null}
+    {right.length ? <Pressable testID="sparks-right" onPress={() => go(right[0])} style={[st.edge, { right: 6 }]}><Text style={st.edgeTxt}>{'✦' + right.length + ' ›'}</Text></Pressable> : null}
+  </View>;
+}
+function Stat(p: { label: string; value: string; gold?: boolean; testID?: string }) { return <View testID={p.testID} style={{ flex: 1, backgroundColor: p.gold ? C.blue : C.white, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: p.gold ? C.blue : C.line }}><T s={11} b c={p.gold ? C.amber : C.sub}>{p.label.toUpperCase()}</T><T s={20} b serif c={p.gold ? C.white : C.ink} mt={2}>{p.value}</T></View>; }
+function SheetView(p: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
+  return <View style={st.scrim}><View style={st.sheet}><View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 6 }}><View style={{ flex: 1 }}><T s={24} serif b>{p.title}</T>{p.sub ? <T s={13} c={C.gold} b mt={2}>{p.sub}</T> : null}</View><Pressable testID="sheet-close" onPress={p.onClose} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#EFE9DC', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 20, color: C.blue }}>{'\u2715'}</Text></Pressable></View>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, paddingBottom: 40 }}>{p.children}</ScrollView></View></View>;
+}
+function Tree(p: { g: E.GameState; tree: TreeId; sel?: string; setTree: (t: TreeId, sel?: string) => void; onBuy: (id: string) => void }) {
+  const { g } = p; const list = GIFTS.filter((x) => x.tree === p.tree);
+  return <>
+    <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>{TREES.map((t) => <Pressable key={t.id} testID={'tree-' + t.id} onPress={() => p.setTree(t.id)} style={{ flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: p.tree === t.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line }}><Text style={{ color: p.tree === t.id ? C.white : C.blue, fontWeight: '700', fontSize: 13 }}>{t.name}</Text></Pressable>)}</View>
+    <T s={13} c={C.sub} mt={8}>{TREES.find((t) => t.id === p.tree)!.blurb}</T>
+    {list.map((x) => { const owned = g.owned.includes(x.id); const avail = E.giftAvailable(g, x.id); const cost = E.giftCost(g, x.id); const sel = p.sel === x.id;
+      return <Card key={x.id} testID={'gift-' + x.id} selected={sel} onPress={() => p.setTree(p.tree, x.id)} style={{ opacity: avail || owned ? 1 : 0.55 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: owned ? C.gold : avail ? '#F7EBCD' : '#ECE7DC', marginRight: 10 }}><Text style={{ color: owned ? C.white : C.gold, fontWeight: '800' }}>{owned ? '\u2713' : '\u2726'}</Text></View>
+          <View style={{ flex: 1 }}><T b>{x.name}</T><T s={12} c={C.sub}>{owned ? 'Granted' : avail ? cost + ' Grace' : x.modernOnly && g.scenario === 'apostolic' ? 'Not invented yet in this era' : 'Needs ' + x.requires.map((r) => GIFTS.find((y) => y.id === r)!.name).join(', ')}</T></View></View>
+        {sel ? <><T s={14} mt={8}>{x.line}</T>{!owned && avail ? <Btn testID="buy" label={E.canBuy(g, x.id) ? 'Buy for \u2726 ' + cost : 'Need \u2726 ' + cost + ' (you have ' + g.grace + ')'} disabled={!E.canBuy(g, x.id)} onPress={() => p.onBuy(x.id)} /> : null}</> : null}
+      </Card>; })}
+  </>;
+}
+function RegionInspector(p: { g: E.GameState; id: RegionId }) {
+  const r = REGION_BY_ID[p.id]; const s = p.g.regions[p.id]; const level = (v: number) => (v > 0.66 ? 'High' : v > 0.33 ? 'Medium' : 'Low'); const target = E.diff(p.g).target;
+  const recept = E.receptivity(p.g, p.id);
+  return <>
+    <Card><T s={12} b c={C.sub}>FAITHFUL</T><T s={34} serif b c={s.reached ? C.gold : C.sub}>{s.reached ? pct(s.f) : 'Not yet reached'}</T><Bar v={s.f / target} colour={s.lit ? C.gold : C.blueSoft} h={10} /><T s={13} c={C.sub} mt={6}>{(s.lit ? 'Illuminated. ' : 'Illuminated at ' + pct(target) + '. ') + Math.round(s.f * r.pop) + ' million of ' + r.pop + ' million people.'}</T></Card>
+    {s.persecution > 0 ? <Card style={{ borderColor: C.danger }}><T b c={C.danger}>Persecution wave</T><T s={13} c={C.sub} mt={4}>{'Believers meet in secret for about ' + s.persecution + ' more days. Steadfastness gifts weaken persecution.'}</T></Card> : null}
+    <Card><T s={12} b c={C.sub}>CHARACTER</T>
+      {[['Secularism', level(r.secular), 'Apologetics, Synods and Sacred Art help'], ['Wealth', level(r.wealth), r.wealth > 0.6 ? 'Radio, Schools and Digital work best' : 'Feeding the Poor and Hospitals work best'], ['Hostility', level(r.hostility), 'Dialogue and Underground Church help'], ['Openness now', recept > 0.9 ? 'Warm' : recept > 0.5 ? 'Cautious' : 'Cold', 'How quickly faith grows here today']].map(([a, b, c]) => <View key={a} style={{ marginTop: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{a}</T><T b c={C.blue}>{b}</T></View><T s={12} c={C.sub}>{c}</T></View>)}</Card>
+    <Card><T s={12} b c={C.sub}>ROUTES</T><T s={13} mt={4}>{'Neighbours: ' + r.neighbours.map((n) => REGION_BY_ID[n].name).join(', ')}</T><T s={13} mt={4}>{(r.sea ? 'Sea port' : 'Landlocked') + (r.air ? ' \u00b7 Airports' : '')}</T></Card>
+    <Card><T s={12} b c={C.sub}>PATRON SAINT</T><T serif s={17} mt={4}>{s.lit ? r.patron : r.patron + ' (named when illuminated)'}</T></Card>
+  </>;
+}
+function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => void; onNew: () => void; onSettings: () => void }) {
+  return <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Pressable testID="title-settings" onPress={p.onSettings} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: 20, color: C.blue }}>{'\u2699'}</Text></Pressable></View>
+    <T s={13} b c={C.gold} center mt={6}>{'\u2726  A GLOBAL MISSION  \u2726'}</T>
+    <T s={40} serif b c={C.blue} center mt={2}>Spread the Gospel</T>
+    <T s={16} serif c={C.sub} center>Christian World Strategy Game</T>
+    <View style={{ marginTop: 18, borderRadius: 18, overflow: 'hidden', alignSelf: 'center', width: 350, height: 130, borderWidth: 1, borderColor: C.line }}><View style={{ transform: [{ scale: 350 / VIEW_W }], width: VIEW_W, height: VIEW_H, marginLeft: -(VIEW_W - 350) / 2, marginTop: -(VIEW_H - 130) / 2 }}><WorldMap g={null} preview="westernEurope" /></View></View>
+    <T s={16} center mt={16}>Carry the Gospel from one small community to every corner of the world. Gather Grace, choose your gifts, and watch the map light up in gold.</T>
+    {p.saved ? <Btn testID="continue" label={'Continue \u00b7 ' + E.dateLabel(p.saved)} onPress={p.onContinue} /> : null}
+    <Btn testID="new-mission" kind={p.saved ? 'blue' : 'gold'} label="New Mission" onPress={p.onNew} />
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}><Stat label="Missions won" value={String(p.meta.wins)} /><Stat label="Best score" value={String(p.meta.best)} /><Stat label="Saints" value={p.meta.saints.length + '/14'} /></View>
+  </ScrollView>;
+}
+function Setup(p: { meta: Meta; setup: { scenario: ScenarioId; difficulty: Difficulty; origin: string }; setSetup: (s: { scenario: ScenarioId; difficulty: Difficulty; origin: string }) => void; onBack: () => void; onStart: () => void }) {
+  const us = unlockedScenarios(p.meta); const ud = unlockedDifficulties(p.meta); const sc = SCENARIOS.find((x) => x.id === p.setup.scenario)!;
+  return <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 120 }}>
+    <Pressable testID="back" onPress={p.onBack}><T c={C.blue} b>{'\u2039 Back'}</T></Pressable>
+    <T s={30} serif b c={C.blue} mt={8}>Choose your mission</T>
+    <T s={12} b c={C.sub} mt={14}>{'1 \u00b7 WHERE DOES IT BEGIN?'}</T>
+    {ORIGINS.map((o) => { const locked = !!sc.forcedOrigin && sc.forcedOrigin !== o.id; return <Card key={o.id} testID={'origin-' + o.id} selected={(sc.forcedOrigin ?? p.setup.origin) === o.id} onPress={locked ? undefined : () => p.setSetup({ ...p.setup, origin: o.id })} style={{ opacity: locked ? 0.4 : 1 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b s={17}>{o.city}</T><T s={13} c={C.sub}>{REGION_BY_ID[o.region].name}</T></View><T s={13} c={C.gold} b mt={4}>{o.trait}</T><T s={13} c={C.sub}>{o.traitLine}</T></Card>; })}
+    <T s={12} b c={C.sub} mt={18}>{'2 \u00b7 DIFFICULTY'}</T>
+    <View style={{ flexDirection: 'row', gap: 6 }}>{DIFFICULTIES.map((d) => { const ok = ud.includes(d.id); return <Pressable key={d.id} testID={'diff-' + d.id} disabled={!ok} onPress={() => p.setSetup({ ...p.setup, difficulty: d.id })} style={{ flex: 1, marginTop: 8, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: p.setup.difficulty === d.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line, opacity: ok ? 1 : 0.45 }}><Text style={{ fontWeight: '700', color: p.setup.difficulty === d.id ? C.white : C.blue }}>{(ok ? '' : '\u{1F512} ') + d.name}</Text></Pressable>; })}</View>
+    <T s={13} c={C.sub} mt={6}>{DIFFICULTIES.find((d) => d.id === p.setup.difficulty)!.line}</T>
+    <T s={12} b c={C.sub} mt={18}>{'3 \u00b7 ERA'}</T>
+    {SCENARIOS.map((s) => { const ok = us.includes(s.id); return <Card key={s.id} testID={'scn-' + s.id} selected={p.setup.scenario === s.id} onPress={ok ? () => p.setSetup({ ...p.setup, scenario: s.id }) : undefined} style={{ opacity: ok ? 1 : 0.5 }}><T b s={17}>{(ok ? '' : '\u{1F512} ') + s.name}</T><T s={13} c={C.sub} mt={2}>{s.line}</T>{!ok ? <T s={12} b c={C.gold} mt={4}>{'Unlock: ' + s.unlock}</T> : null}</Card>; })}
+  </ScrollView><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: 'rgba(245,240,230,0.96)' }}><Btn testID="begin" label="Begin Mission" onPress={p.onStart} /></View></View>;
+}
+function EndScreen(p: { g: E.GameState; meta: Meta; onShare: () => void; onAgain: () => void; onHome: () => void }) {
+  const won = p.g.status === 'won';
+  return <View style={st.scrim}><ScrollView style={st.sheet} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}><View testID="end-screen">
+    <T s={12} b c={C.gold} center>{won ? '\u2726 LEGACY VICTORY \u2726' : 'THE LIGHT GROWS DIM'}</T>
+    <T s={32} serif b c={C.blue} center mt={4}>{won ? 'The world is illuminated' : 'The mission falters'}</T>
+    <T center c={C.sub} mt={6}>{won ? 'Every region now shines with faith. Glory to God!' : 'Secular Drift overwhelmed the mission. Every great mission begins again.'}</T>
+    <Card style={{ alignItems: 'center' }}><T s={12} b c={C.sub}>SAINT PATRON RANK</T><T s={24} serif b c={C.gold} mt={4}>{E.rank(p.g)}</T><T s={13} c={C.sub}>{'Score ' + E.score(p.g) + ' / 100'}</T></Card>
+    <View style={{ flexDirection: 'row', gap: 8 }}><Stat label="Years" value={String(Math.round((p.g.day / 365) * 10) / 10)} /><Stat label="Lit" value={E.litCount(p.g) + '/14'} /><Stat label="Faithful" value={pct(E.regionAvgPct(p.g))} /></View>
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Stat label="Sparks" value={String(p.g.stats.sparks)} /><Stat label="Gifts" value={p.g.owned.length + '/' + GIFTS.length} /><Stat label="Peak drift" value={String(Math.round(p.g.stats.peakDrift))} /></View>
+    {won && p.g.difficulty !== 'apostle' ? <Card><T b c={C.gold}>New challenge unlocked</T><T s={13} c={C.sub} mt={2}>{p.g.difficulty === 'missionary' ? 'Apostle difficulty and the Age of Renewal are now open.' : 'The Apostolic Age is now open. Try Missionary next.'}</T></Card> : null}
+    <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
+  </View></ScrollView></View>;
+}
+function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; onShare: () => void; onRate: () => void; onContact: () => void }) {
+  const Toggle = (q: { label: string; on: boolean; k: 'sound' | 'haptics' }) => <Pressable testID={'toggle-' + q.k} onPress={() => p.setMeta((m) => ({ ...m, [q.k]: !m[q.k] }))} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 }}><T b>{q.label}</T><View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: q.on ? C.gold : '#D5D0C4', padding: 3, alignItems: q.on ? 'flex-end' : 'flex-start' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white }} /></View></Pressable>;
+  return <>
+    <Card><Toggle label="Sound" on={p.meta.sound} k="sound" /><Toggle label="Haptics" on={p.meta.haptics} k="haptics" /></Card>
+    <Card><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
+    <Card><Btn kind="quiet" small testID="privacy" label="Privacy Policy" onPress={() => p.onLegal('privacy')} /><Btn kind="quiet" small testID="terms" label="Terms of Use" onPress={() => p.onLegal('terms')} /><Btn kind="quiet" small testID="contact" label={'Contact \u00b7 ' + SUPPORT.email} onPress={p.onContact} /></Card>
+    <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel 1.0.0 \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
+  </>;
+}
+function Legal(p: { doc: 'privacy' | 'terms' }) {
+  const body = p.doc === 'privacy' ? 'Spread the Gospel does not collect, sell or share personal data. Your progress, scores and settings are stored only on your device. There are no accounts, no advertising and no tracking. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. Purchases, if any are offered in future, are governed by the Apple Media Services Terms.';
+  return <><Card><T>{body}</T></Card><Btn kind="quiet" small label={'Read the full ' + (p.doc === 'privacy' ? 'Privacy Policy' : 'Terms') + ' online'} onPress={() => Linking.openURL(p.doc === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined)} /></>;
+}
+function Tutorial(p: { step: number; onNext: () => void }) {
+  const steps = [['Gather Grace', 'Golden sparks appear where faith is growing. Tap them quickly to collect Grace.'], ['Choose your gifts', 'Spend Grace on Outreach, Works of Mercy and Steadfastness to spread and deepen faith.'], ['Beat the Drift', 'Secular Drift rises over time. Light all 14 regions before it reaches 100.']];
+  return <View style={st.scrim}><View testID="tutorial" style={st.modal}><T s={11} b c={C.gold}>{'HOW TO PLAY \u00b7 ' + (p.step + 1) + ' OF 3'}</T><T s={26} serif b mt={4}>{steps[p.step][0]}</T><T mt={8} c={C.sub} s={16}>{steps[p.step][1]}</T><Btn testID="tutorial-next" label={p.step >= 2 ? 'Begin' : 'Next'} onPress={p.onNext} /></View></View>;
+}
+const st = StyleSheet.create({
+  header: { backgroundColor: C.blue, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8 },
+  hbtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }, hbtxt: { color: C.white, fontSize: 24 },
+  speed: { minWidth: 44, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginLeft: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+  ticker: { backgroundColor: C.white, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line },
+  scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,32,52,0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: C.parchment, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '88%', minHeight: '55%' },
+  modal: { backgroundColor: C.parchment, margin: 16, marginBottom: 40, borderRadius: 24, padding: 20 },
+  choice: { backgroundColor: C.white, borderRadius: 16, padding: 14, marginTop: 10, borderWidth: 1, borderColor: C.line, minHeight: 64 },
+  edge: { position: 'absolute', bottom: 8, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 4 },
+  edgeTxt: { color: C.blue, fontWeight: '800', fontSize: 14 },
+  toast: { position: 'absolute', top: 120, alignSelf: 'center', backgroundColor: C.amber, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+});
