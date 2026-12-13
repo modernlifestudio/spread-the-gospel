@@ -7,7 +7,7 @@
 | Product ID | com.modernlifestudio.spreadthegospel.fullunlock (must match src/engine/entitlements.ts exactly) |
 | Display name (19/30) | Full Mission Unlock |
 | Description (53/55) | Every era of history, Age of Renewal and Apostle mode |
-| Price | Recommended £3.99 (UK) / $3.99 (US). Needs Tom's approval. |
+| Price | £1.99 (UK) / $1.99 (US), set by Tom on 13 Dec 2026. |
 | Family Sharing | Recommended on (store copy does not claim it, so either is safe) |
 | Availability | All territories the app is in |
 | App Review screenshot | appstore/iap-review-screenshot.png (the real in-game unlock screen at 1900) |

@@ -1,4 +1,4 @@
-# Spread the Gospel 1.0.0 (4): App Store metadata (en-GB primary, add en-US)
+# Spread the Gospel 1.0.0 (5): App Store metadata (en-GB primary, add en-US)
 
 Paste-ready; generated and checked by scripts/build_store_metadata.py. Category: Games, subcategories Strategy and Simulation; secondary Education.
 
@@ -59,7 +59,7 @@ MADE TO BE PLAYED ANYWHERE
 A game of hope, not conquest: you win hearts with mercy, Scripture and witness, never by force.
 
 Support: hello@modernlife.studio
-Privacy: https://modernlife.studio/privacy-policy/
+Privacy: https://modernlife.studio/spread-the-gospel-privacy-policy/
 Terms: https://modernlife.studio/terms/
 
 ## What's New (both locales)
@@ -69,7 +69,7 @@ Apple does not show What's New on a first version; keep it ready for 1.0.1.
 
 ## URLs
 - Support URL: https://modernlife.studio/contact/ (HTTP 200 on 13 Dec 2026; email hello@modernlife.studio)
-- Privacy Policy URL: https://modernlife.studio/privacy-policy/ (HTTP 200 on 13 Dec 2026)
+- Privacy Policy URL: https://modernlife.studio/spread-the-gospel-privacy-policy/ (HTTP 200 on 13 Dec 2026)
 - Terms: https://modernlife.studio/terms/ (HTTP 200 on 13 Dec 2026)
 - Copyright: 2026 Modern Life Studio
 
@@ -82,7 +82,7 @@ Apple does not show What's New on a first version; keep it ready for 1.0.1.
 | keywords_en-US | 98 | 100 | True |
 | promo | 131 | 170 | True |
 | whats_new | 112 | 4000 | True |
-| description | 2972 | 4000 | True |
+| description | 2990 | 4000 | True |
 | iap_display_name | 19 | 30 | True |
 | iap_description | 53 | 55 | True |
 

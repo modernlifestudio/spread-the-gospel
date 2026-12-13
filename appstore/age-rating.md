@@ -1,6 +1,6 @@
 # Age rating answers (App Store Connect > App Information > Age Ratings)
 
-Recommended result: 4+ (all regions). Answers reflect the build 1.0.0 (4) content.
+Recommended result: 4+ (all regions). Answers reflect the build 1.0.0 (5) content.
 
 | Question | Answer |
 |---|---|

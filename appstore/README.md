@@ -1,4 +1,4 @@
-# Spread the Gospel 1.0.0 (4): App Store submission package
+# Spread the Gospel 1.0.0 (5): App Store submission package
 
 Prepared 13 Dec 2026 (UK time). Nothing has been created or changed in App Store Connect (ASC), no build has been triggered and nothing has been submitted.
 
@@ -24,7 +24,7 @@ Rebuild: npx expo export --platform web --output-dir dist-web; serve it; npx tsx
 | Check | Result |
 |---|---|
 | 2.1 Completeness | Full game, no placeholders. Paywall shows StoreKit's localised price on device; falls back to "Unlock Full Mission" if the store is unreachable. |
-| 2.3 Accurate metadata | Copy matches build 4: 5 eras, 42 gifts (16/14/12), 8 cities (4 ancient for The Great Commission), 14 regions, 62 events, 25 feasts, 3 modes, 3 difficulties, ~16 min campaign. Free/paid split stated exactly. "Neural Prayer Links" gift kept out of screenshots and copy. |
+| 2.3 Accurate metadata | Copy matches build 5: 5 eras, 42 gifts (16/14/12), 8 cities (4 ancient for The Great Commission), 14 regions, 62 events, 25 feasts, 3 modes, 3 difficulties, ~16 min campaign. Free/paid split stated exactly. "Neural Prayer Links" gift kept out of screenshots and copy. |
 | 2.3.7 Screenshots/preview | Real captures of this build (web export of the same React Native code), no device frames or hands; captions only. |
 | 3.1.1 IAP | Non-consumable via StoreKit (react-native-iap 12.16.4, same as Pontifex and President Sim). Restore Purchase on the paywall and in Settings. Pending/Ask to Buy and interrupted transactions caught by purchaseUpdatedListener; transactions finished. |
 | 3.1.2 | Not a subscription, so no subscription disclosures needed. Terms of Use and Privacy Policy links on the paywall anyway (both HTTP 200). |
@@ -33,16 +33,16 @@ Rebuild: npx expo export --platform web --output-dir dist-web; serve it; npx tsx
 | Export compliance | ITSAppUsesNonExemptEncryption false (Info.plist) and usesNonExemptEncryption false. |
 | iPad | supportsTablet false: iPhone-only, runs in iPhone compatibility mode on iPad; no iPad screenshots needed. |
 | Launch screen | splash.png on navy #0B1E3D (contain), then a parchment loading view until saves load. |
-| Links | privacy-policy/, terms/, mailto support: all work. |
+| Links | spread-the-gospel-privacy-policy/ (HTTP 200, 13 Dec 2026), terms/, contact/ (Support URL, HTTP 200), mailto support: all work. |
 | Age rating | 4+ (see age-rating.md for the one judgement call). |
 | Wording | Banned-word check passed (scripted); British English. |
 
 ## Still to do in App Store Connect (needs Tom's go-ahead; not done)
-1. Approve the price (recommended £3.99 / $3.99).
+1. Price: Tom set the Full Mission Unlock at £1.99 / $1.99 on 13 Dec 2026. Set that price tier when creating the IAP.
 2. Create the non-consumable IAP exactly as in iap.md, set the price, add the review screenshot, turn Family Sharing on if wanted.
-3. Build 1.0.0 (4) from main through the GitHub workflow and let it process.
-4. On the 1.0 version: paste metadata, add en-US locale, set categories, upload the 6.9-inch and 6.5-inch screenshots and the preview, attach the IAP, select build 4, fill age rating, App Privacy and review notes.
-5. Tom plays build 4 in TestFlight, including a sandbox purchase and restore, before submission.
+3. Build 1.0.0 (5) from main through the GitHub workflow and let it process.
+4. On the 1.0 version: paste metadata, add en-US locale, set categories, upload the 6.9-inch and 6.5-inch screenshots and the preview, attach the IAP, select build 5, fill age rating, App Privacy and review notes.
+5. Tom plays build 5 in TestFlight, including a sandbox purchase and restore, before submission.
 
-## Privacy policy page (13 Dec 2026, follow-up)
-/privacy-policy/ is the Catholic Prayer Life policy, so Spread the Gospel needs its own page at https://modernlife.studio/spread-the-gospel-privacy-policy/. The draft is ready in appstore/privacy-policy-spread-the-gospel.md, with publish-ready HTML in appstore/privacy-page/spread-the-gospel-privacy-policy/index.html, built from the live /president-sim-privacy-policy/ page layout. **Not published yet**: that URL returned 404 at 20:4x UK time, and the add-only publishing method (/workspace/mls-ops/modernlife-studio-add-page-howto.md) was not available. The app and package still point at /privacy-policy/ until the new page returns 200. The Support URL is now https://modernlife.studio/contact/ (HTTP 200).
+## Privacy policy page (13 Dec 2026, build 5)
+https://modernlife.studio/spread-the-gospel-privacy-policy/ is live (HTTP 200, byte-identical to appstore/privacy-page/spread-the-gospel-privacy-policy/index.html). It was added with the add-only method: branch site-spread-the-gospel-privacy-policy of modernlifestudio/spread-the-gospel cloned into the new folder with hosting_git_deploy-website-repository. The site listing went from 542 to 544 entries, adding only that folder and its index.html. The home page, /privacy-policy/, /terms/, /contact/, /president-sim-privacy-policy/ and all 83 sitemap URLs still return 200 and are byte-identical to before. App.tsx, description.txt, metadata and app-privacy.md now link to the new page.

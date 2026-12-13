@@ -2,7 +2,7 @@
 
 Original iOS strategy game by Modern Life Studio. Carry the Gospel from Jerusalem in AD 33 through five eras — Early Church, Christendom & Print, Broadcast, Digital and Future Horizon — and illuminate every region of the world before Secular Drift overwhelms the mission.
 
-Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, TypeScript 5.6, react-native-svg 15.8, AsyncStorage, Vitest. Bundle ID `com.modernlifestudio.spreadthegospel`, version **1.0.0 (4)**.
+Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, TypeScript 5.6, react-native-svg 15.8, AsyncStorage, Vitest. Bundle ID `com.modernlifestudio.spreadthegospel`, version **1.0.0 (5)**.
 
 ## Layout
 - `src/content/data.ts`: 14 regions, **5 eras**, **42 era-gated gifts** (Outreach 16 / Mercy 14 / Steadfast 12), origins, 3 modes, difficulties, feasts, regional missions.

@@ -14,9 +14,9 @@ import { campaignLocked, canStart } from './src/engine/entitlements';
 import { fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, restorePurchases } from './src/ui/iap';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
 
-const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/privacy-policy/', terms: 'https://modernlife.studio/terms/' };
+const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
 type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock' };
-const BUILD_LABEL = '1.0.0 (4)';
+const BUILD_LABEL = '1.0.0 (5)';
 const MAP_SCALE = 0.95; const VIEW_W = MAP_W * MAP_SCALE; const VIEW_H = MAP_H * MAP_SCALE;
 const pct = (f: number) => Math.round(f * 100) + '%';
 
