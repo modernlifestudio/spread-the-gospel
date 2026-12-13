@@ -1,11 +1,13 @@
-// Builds realistic mid-game save states for visual QA (written to qa-v1/states.json).
-import { writeFileSync } from 'node:fs';
+// Builds realistic save states for visual QA (written to qa-v2/states.json).
+import { writeFileSync, mkdirSync } from 'node:fs';
 import * as E from '../src/engine/game';
 import { autoplay } from '../src/engine/autoplay';
-const won = autoplay({ strategy: 'smart', seed: 4242, origin: 'rome' }); const winDay = won.day;
-function at(day: number, needSparks: number) { let d = day; for (;;) { const s = autoplay({ strategy: 'smart', seed: 4242, origin: 'rome', maxDays: d }); if (s.sparks.length >= needSparks && !s.pending) return s; d++; if (d > day + 400) return s; } }
-const mid = at(Math.round(winDay * 0.62), 3);
-const near = autoplay({ strategy: 'smart', seed: 4242, origin: 'rome', maxDays: winDay - 4 }); near.pending = null; near.nextEvent = near.day + 500;
-const early = at(Math.round(winDay * 0.3), 2);
-writeFileSync('qa-v1/states.json', JSON.stringify({ mid, near, early, winDay }));
-console.log('winDay', winDay, 'mid', mid.day, E.litCount(mid), mid.sparks.length, 'early', early.day, 'near', near.day, near.status);
+mkdirSync('qa-v2', { recursive: true });
+const won = autoplay({ strategy: 'smart', seed: 4242, origin: 'jerusalem' }); const winDay = won.day;
+const clean = (s: E.GameState) => { s.pending = null; s.eraNotice = null; s.nextEvent = s.day + 500; s.lastEvent = s.day; return s; };
+const at = (d: number) => clean(autoplay({ strategy: 'smart', seed: 4242, origin: 'jerusalem', maxDays: d }));
+const early = at(220); const christendom = at(700); const broadcast = at(1050); const digital = at(Math.min(1450, winDay - 60)); const near = at(winDay - 4);
+// era-unlock moment: run until Broadcast Era dawns
+const dawn = E.newGame({ origin: 'jerusalem', seed: 4242 }); { const s = autoplay({ strategy: 'smart', seed: 4242, origin: 'jerusalem', maxDays: E.eraStartDay('campaign', 2) - 1 }); Object.assign(dawn, clean(s)); while (dawn.eraNotice === null) { E.tick(dawn); dawn.pending = null; } }
+writeFileSync('qa-v2/states.json', JSON.stringify({ early, christendom, broadcast, digital, near, dawn, winDay }));
+console.log('winDay', winDay, [early, christendom, broadcast, digital, near, dawn].map((s) => E.eraBanner(s) + ' lit ' + E.litCount(s) + ' sparks ' + s.sparks.length).join(' | '));

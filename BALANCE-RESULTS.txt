@@ -1,36 +1,36 @@
-modern  pilgrim  smart  win 100%  winDay 1182  lossDay -  lit 14.0  gifts 21.6  peakDrift 49
-modern  pilgrim  casual  win 100%  winDay 1202  lossDay -  lit 14.0  gifts 20.7  peakDrift 49
-modern  pilgrim  random  win 100%  winDay 1338  lossDay -  lit 14.0  gifts 23.3  peakDrift 62
-modern  pilgrim  idle  win 0%  winDay -  lossDay 1555  lit 0.8  gifts 0.0  peakDrift 100
-modern  missionary  smart  win 100%  winDay 1252  lossDay -  lit 14.0  gifts 21.9  peakDrift 73
-modern  missionary  casual  win 95%  winDay 1278  lossDay 1467  lit 13.9  gifts 21.8  peakDrift 73
-modern  missionary  random  win 80%  winDay 1412  lossDay 1469  lit 13.7  gifts 23.9  peakDrift 87
-modern  missionary  idle  win 0%  winDay -  lossDay 1319  lit 0.3  gifts 0.0  peakDrift 100
-modern  apostle  smart  win 85%  winDay 1301  lossDay 1305  lit 13.8  gifts 22.5  peakDrift 89
-modern  apostle  casual  win 45%  winDay 1298  lossDay 1355  lit 12.8  gifts 22.1  peakDrift 95
-modern  apostle  random  win 15%  winDay 1494  lossDay 1392  lit 11.7  gifts 23.8  peakDrift 99
-modern  apostle  idle  win 0%  winDay -  lossDay 1218  lit 0.1  gifts 0.0  peakDrift 100
-apostolic  pilgrim  smart  win 100%  winDay 1437  lossDay -  lit 14.0  gifts 20.6  peakDrift 49
-apostolic  pilgrim  casual  win 100%  winDay 1459  lossDay -  lit 14.0  gifts 20.3  peakDrift 50
-apostolic  pilgrim  random  win 100%  winDay 1604  lossDay -  lit 14.0  gifts 21.9  peakDrift 67
-apostolic  pilgrim  idle  win 0%  winDay -  lossDay 1852  lit 0.8  gifts 0.0  peakDrift 100
-apostolic  missionary  smart  win 95%  winDay 1578  lossDay 1670  lit 13.9  gifts 21.4  peakDrift 79
-apostolic  missionary  casual  win 95%  winDay 1581  lossDay 1735  lit 13.9  gifts 21.3  peakDrift 74
-apostolic  missionary  random  win 60%  winDay 1701  lossDay 1703  lit 13.2  gifts 21.9  peakDrift 92
-apostolic  missionary  idle  win 0%  winDay -  lossDay 1618  lit 0.1  gifts 0.0  peakDrift 100
-apostolic  apostle  smart  win 60%  winDay 1614  lossDay 1654  lit 13.6  gifts 22.0  peakDrift 94
-apostolic  apostle  casual  win 60%  winDay 1674  lossDay 1695  lit 13.6  gifts 21.9  peakDrift 95
-apostolic  apostle  random  win 0%  winDay -  lossDay 1700  lit 10.4  gifts 21.6  peakDrift 100
-apostolic  apostle  idle  win 0%  winDay -  lossDay 1509  lit 0.0  gifts 0.0  peakDrift 100
-renewal  pilgrim  smart  win 100%  winDay 916  lossDay -  lit 14.0  gifts 19.1  peakDrift 67
-renewal  pilgrim  casual  win 100%  winDay 954  lossDay -  lit 14.0  gifts 18.9  peakDrift 68
-renewal  pilgrim  random  win 95%  winDay 971  lossDay 993  lit 13.8  gifts 20.1  peakDrift 77
-renewal  pilgrim  idle  win 0%  winDay -  lossDay 1024  lit 4.8  gifts 0.0  peakDrift 100
-renewal  missionary  smart  win 80%  winDay 1013  lossDay 1018  lit 13.8  gifts 20.2  peakDrift 90
-renewal  missionary  casual  win 55%  winDay 1002  lossDay 1037  lit 13.4  gifts 19.9  peakDrift 93
-renewal  missionary  random  win 30%  winDay 968  lossDay 998  lit 12.8  gifts 20.6  peakDrift 95
-renewal  missionary  idle  win 0%  winDay -  lossDay 904  lit 3.8  gifts 0.0  peakDrift 100
-renewal  apostle  smart  win 5%  winDay 1002  lossDay 965  lit 11.8  gifts 19.6  peakDrift 100
-renewal  apostle  casual  win 10%  winDay 1000  lossDay 988  lit 12.1  gifts 19.2  peakDrift 99
-renewal  apostle  random  win 0%  winDay -  lossDay 955  lit 11.3  gifts 19.4  peakDrift 100
-renewal  apostle  idle  win 0%  winDay -  lossDay 850  lit 3.0  gifts 0.0  peakDrift 100
+campaign  pilgrim     smart   win 100%  winMin@2x 5.0  winYear 2023  lossDay -  lit 14.0  gifts 26.4  missions 13.6  events 21.8  peakDrift 46
+campaign  pilgrim     casual  win 100%  winMin@2x 5.3  winYear 2031  lossDay -  lit 14.0  gifts 28.0  missions 0.0  events 22.6  peakDrift 46
+campaign  pilgrim     random  win 100%  winMin@2x 5.5  winYear 2033  lossDay -  lit 14.0  gifts 29.5  missions 0.0  events 23.1  peakDrift 64
+campaign  pilgrim     idle    win   0%  winMin@2x -  winYear -  lossDay 1622  lit 0.0  gifts 0.0  missions 0.0  events 22.9  peakDrift 100
+campaign  missionary  smart   win  98%  winMin@2x 5.5  winYear 2033  lossDay 1634  lit 13.9  gifts 27.5  missions 13.6  events 22.9  peakDrift 84
+campaign  missionary  casual  win  78%  winMin@2x 5.6  winYear 2035  lossDay 1699  lit 13.5  gifts 28.5  missions 0.0  events 23.5  peakDrift 88
+campaign  missionary  random  win  35%  winMin@2x 5.7  winYear 2036  lossDay 1667  lit 11.9  gifts 29.4  missions 0.0  events 23.2  peakDrift 97
+campaign  missionary  idle    win   0%  winMin@2x -  winYear -  lossDay 1428  lit 0.0  gifts 0.0  missions 0.0  events 21.0  peakDrift 100
+campaign  apostle     smart   win  80%  winMin@2x 5.7  winYear 2036  lossDay 1683  lit 13.7  gifts 28.2  missions 13.9  events 24.0  peakDrift 91
+campaign  apostle     casual  win  33%  winMin@2x 5.7  winYear 2036  lossDay 1714  lit 12.2  gifts 28.6  missions 0.0  events 23.8  peakDrift 96
+campaign  apostle     random  win  10%  winMin@2x 5.7  winYear 2036  lossDay 1666  lit 9.8  gifts 29.3  missions 0.0  events 23.4  peakDrift 99
+campaign  apostle     idle    win   0%  winMin@2x -  winYear -  lossDay 1397  lit 0.0  gifts 0.0  missions 0.0  events 20.6  peakDrift 100
+modern    pilgrim     smart   win 100%  winMin@2x 4.8  winYear 2031  lossDay -  lit 14.0  gifts 23.8  missions 12.8  events 12.4  peakDrift 44
+modern    pilgrim     casual  win 100%  winMin@2x 4.6  winYear 2031  lossDay -  lit 14.0  gifts 25.1  missions 0.0  events 11.8  peakDrift 45
+modern    pilgrim     random  win 100%  winMin@2x 4.9  winYear 2031  lossDay -  lit 14.0  gifts 26.0  missions 0.0  events 12.5  peakDrift 57
+modern    pilgrim     idle    win   0%  winMin@2x -  winYear -  lossDay 1688  lit 0.7  gifts 0.0  missions 0.0  events 14.4  peakDrift 100
+modern    missionary  smart   win 100%  winMin@2x 5.4  winYear 2031  lossDay -  lit 14.0  gifts 25.4  missions 13.8  events 13.8  peakDrift 68
+modern    missionary  casual  win 100%  winMin@2x 4.9  winYear 2031  lossDay -  lit 14.0  gifts 25.9  missions 0.0  events 12.6  peakDrift 74
+modern    missionary  random  win  83%  winMin@2x 5.2  winYear 2031  lossDay 1599  lit 13.7  gifts 27.4  missions 0.0  events 13.1  peakDrift 89
+modern    missionary  idle    win   0%  winMin@2x -  winYear -  lossDay 1334  lit 0.1  gifts 0.0  missions 0.0  events 11.4  peakDrift 100
+modern    apostle     smart   win 100%  winMin@2x 5.6  winYear 2032  lossDay -  lit 14.0  gifts 25.9  missions 13.6  events 14.1  peakDrift 71
+modern    apostle     casual  win  93%  winMin@2x 5.1  winYear 2031  lossDay 1673  lit 13.9  gifts 26.8  missions 0.0  events 13.1  peakDrift 84
+modern    apostle     random  win  55%  winMin@2x 5.5  winYear 2032  lossDay 1558  lit 12.6  gifts 27.6  missions 0.0  events 13.6  peakDrift 95
+modern    apostle     idle    win   0%  winMin@2x -  winYear -  lossDay 1272  lit 0.0  gifts 0.0  missions 0.0  events 10.8  peakDrift 100
+renewal   pilgrim     smart   win 100%  winMin@2x 3.5  winYear 2043  lossDay -  lit 14.0  gifts 21.6  missions 3.1  events 9.2  peakDrift 46
+renewal   pilgrim     casual  win 100%  winMin@2x 3.3  winYear 2043  lossDay -  lit 14.0  gifts 21.2  missions 0.0  events 8.7  peakDrift 62
+renewal   pilgrim     random  win 100%  winMin@2x 3.4  winYear 2043  lossDay -  lit 14.0  gifts 21.8  missions 0.0  events 9.1  peakDrift 66
+renewal   pilgrim     idle    win   0%  winMin@2x -  winYear -  lossDay 1203  lit 5.1  gifts 0.0  missions 0.0  events 10.7  peakDrift 100
+renewal   missionary  smart   win 100%  winMin@2x 4.0  winYear 2043  lossDay -  lit 14.0  gifts 23.1  missions 3.1  events 10.5  peakDrift 67
+renewal   missionary  casual  win  98%  winMin@2x 3.6  winYear 2043  lossDay 1085  lit 13.9  gifts 22.6  missions 0.0  events 9.6  peakDrift 85
+renewal   missionary  random  win  53%  winMin@2x 3.7  winYear 2043  lossDay 1102  lit 12.9  gifts 22.7  missions 0.0  events 9.8  peakDrift 94
+renewal   missionary  idle    win   0%  winMin@2x -  winYear -  lossDay 927  lit 3.5  gifts 0.0  missions 0.0  events 8.3  peakDrift 100
+renewal   apostle     smart   win 100%  winMin@2x 4.3  winYear 2044  lossDay -  lit 14.0  gifts 24.1  missions 3.4  events 11.2  peakDrift 72
+renewal   apostle     casual  win  65%  winMin@2x 3.9  winYear 2043  lossDay 1126  lit 13.2  gifts 23.2  missions 0.0  events 10.3  peakDrift 94
+renewal   apostle     random  win  23%  winMin@2x 4.0  winYear 2043  lossDay 1077  lit 11.7  gifts 22.3  missions 0.0  events 9.7  peakDrift 99
+renewal   apostle     idle    win   0%  winMin@2x -  winYear -  lossDay 894  lit 3.0  gifts 0.0  missions 0.0  events 8.0  peakDrift 100

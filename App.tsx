@@ -9,7 +9,7 @@ import { Audio } from 'expo-av';
 import { C, SERIF } from './src/ui/theme';
 import { GEO, MAP_H, MAP_W, dotsPath, litColour } from './src/ui/atlas';
 import * as E from './src/engine/game';
-import { DIFFICULTIES, GIFTS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
+import { DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type MissionId, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
 
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/privacy-policy/', terms: 'https://modernlife.studio/terms/' };
@@ -46,11 +46,11 @@ function WorldMap(p: { g: E.GameState | null; onRegion?: (id: RegionId) => void;
       {[1, 2, 3, 4, 5].map((i) => <Line key={'h' + i} x1={0} x2={MAP_W} y1={(MAP_H / 6) * i} y2={(MAP_H / 6) * i} stroke="#CBD9E8" strokeWidth={1} />)}
       {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => <Line key={'v' + i} y1={0} y2={MAP_H} x1={(MAP_W / 12) * i} x2={(MAP_W / 12) * i} stroke="#CBD9E8" strokeWidth={1} />)}
       {paths.map((l) => <G key={l.id}><Path d={l.dim} fill={l.persecuted ? '#C9A9A3' : C.dot} />{l.bright ? <><Path d={l.bright} fill={C.amber} opacity={0.35} transform="translate(0,0)" strokeWidth={3} stroke={C.amber} /><Path d={l.bright} fill={litColour(l.f)} /></> : null}</G>)}
-      {routes.map((x, i) => { const a = GEO[x.from], b = GEO[x.to]; const mx = (a.cx + b.cx) / 2, my = Math.min(a.cy, b.cy) - 40; return <Path key={i} d={'M' + a.cx + ' ' + a.cy + ' Q' + mx + ' ' + my + ' ' + b.cx + ' ' + b.cy} stroke={C.gold} strokeWidth={2.2} strokeDasharray={x.kind === 'digital' ? '2 6' : '8 6'} fill="none" opacity={Math.max(0.2, 1 - (day - x.day) / 150)} />; })}
+      {routes.map((x, i) => { const a = GEO[x.from], b = GEO[x.to]; const mx = (a.cx + b.cx) / 2, my = Math.min(a.cy, b.cy) - 40; return <Path key={i} d={'M' + a.cx + ' ' + a.cy + ' Q' + mx + ' ' + my + ' ' + b.cx + ' ' + b.cy} stroke={C.gold} strokeWidth={2.2} strokeDasharray={x.kind === 'digital' ? '2 6' : x.kind === 'mission' ? '14 5' : '8 6'} fill="none" opacity={Math.max(0.2, 1 - (day - x.day) / 150)} />; })}
       {g ? g.sparks.map((k) => { const d = GEO[k.region].dots[Math.min(k.dot, GEO[k.region].dots.length - 1)]; return <G key={k.id}><Circle cx={d[0]} cy={d[1]} r={k.blessed ? 17 : 13} fill={C.amber} opacity={0.35} /><Circle cx={d[0]} cy={d[1]} r={k.blessed ? 9 : 7} fill={k.blessed ? C.white : C.amber} stroke={C.gold} strokeWidth={2.5} /></G>; }) : null}
     </Svg>
     {g && p.onRegion ? REGIONS.map((r) => { const ge = GEO[r.id]; const st = g.regions[r.id]; return (
-      <Pressable key={r.id} testID={'region-' + r.id} onPress={() => p.onRegion!(r.id)} style={{ position: 'absolute', left: ge.cx * MAP_SCALE - (st.reached ? 26 : 11), top: ge.cy * MAP_SCALE - (st.reached ? 36 : 11), width: st.reached ? 52 : 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: st.lit ? C.gold : st.reached ? 'rgba(27,54,93,0.82)' : 'rgba(27,54,93,0.18)' }}>
+      <Pressable key={r.id} testID={'region-' + r.id} onPress={() => p.onRegion!(r.id)} style={{ position: 'absolute', left: ge.cx * MAP_SCALE - (st.reached ? 26 : 11), top: ge.cy * MAP_SCALE - (st.reached ? 36 : 11), width: st.reached ? 52 : 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: st.persecution > 0 ? C.danger : st.lit ? C.gold : st.reached ? 'rgba(27,54,93,0.82)' : 'rgba(27,54,93,0.18)' }}>
         <Text style={{ fontSize: 11, fontWeight: '700', color: st.reached ? C.white : C.sub }}>{st.lit ? '\u2726 ' + pct(st.f) : st.reached ? pct(st.f) : '\u2022'}</Text></Pressable>); }) : null}
     {g && p.onSpark ? g.sparks.map((k) => { const d = GEO[k.region].dots[Math.min(k.dot, GEO[k.region].dots.length - 1)]; return <Pressable key={'s' + k.id} testID={'spark-' + k.id} accessibilityLabel="Grace Spark" onPress={() => p.onSpark!(k.id)} style={{ position: 'absolute', left: d[0] * MAP_SCALE - 24, top: d[1] * MAP_SCALE - 24, width: 48, height: 48, borderRadius: 24 }} />; }) : null}
   </View>);
@@ -63,7 +63,7 @@ function Root() {
   const [saved, setSaved] = useState<E.GameState | null>(null);
   const gRef = useRef<E.GameState | null>(null); const [, setFrame] = useState(0); const redraw = () => setFrame((n) => n + 1);
   const [speed, setSpeed] = useState<0 | 1 | 2>(1); const [sheet, setSheet] = useState<Sheet>(null); const [tutorial, setTutorial] = useState(-1);
-  const [setup, setSetup] = useState<{ scenario: ScenarioId; difficulty: Difficulty; origin: string }>({ scenario: 'modern', difficulty: 'missionary', origin: 'rome' });
+  const [setup, setSetup] = useState<{ scenario: ScenarioId; difficulty: Difficulty; origin: string }>({ scenario: 'campaign', difficulty: 'missionary', origin: 'jerusalem' });
   const [toast, setToast] = useState<string | null>(null); const sounds = useRef<{ chime?: Audio.Sound; bless?: Audio.Sound }>({});
   const metaRef = useRef(meta); metaRef.current = meta;
   useEffect(() => { (async () => { const [m, r] = await Promise.all([loadMeta(), loadRun()]); setMeta(m); setSaved(r); setReady(true);
@@ -73,12 +73,12 @@ function Root() {
   const buzz = (k: 'light' | 'success') => { if (!metaRef.current.haptics) return; try { (k === 'light' ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light) : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)).catch(() => undefined); } catch { /* no haptics */ } };
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast((x) => (x === t ? null : x)), 1800); };
   const g = gRef.current;
-  const paused = speed === 0 || !!sheet || !!g?.pending || tutorial >= 0 || g?.status !== 'playing';
+  const paused = speed === 0 || !!sheet || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || g?.status !== 'playing';
   useEffect(() => {
     if (screen !== 'game' || paused) return;
     const id = setInterval(() => { const s = gRef.current; if (!s) return; const before = s.status; const lit = E.litCount(s); E.tick(s);
       if (E.litCount(s) > lit) { play('bless'); buzz('success'); }
-      if (s.day % 15 === 0 || s.pending) saveRun(s);
+      if (s.day % 15 === 0 || s.pending || s.eraNotice !== null) { saveRun(s); if (s.eraNotice !== null) { play('bless'); buzz('success'); } }
       if (s.status !== before) finish(s); redraw(); }, E.TICK_MS[speed === 2 ? 2 : 1]);
     return () => clearInterval(id);
   }, [screen, paused, speed]);
@@ -89,10 +89,12 @@ function Root() {
       return { ...m, played: m.played + 1, wins: m.wins + (won ? 1 : 0), winsBy: won ? { ...m.winsBy, [s.difficulty]: (m.winsBy[s.difficulty] ?? 0) + 1 } : m.winsBy, best: Math.max(m.best, E.score(s)), bestDays: won ? Math.min(m.bestDays ?? 99999, s.day) : m.bestDays, saints }; });
     if (s.status === 'won' && !metaRef.current.rated) { updateMeta((m) => ({ ...m, rated: true })); setTimeout(() => { StoreReview.isAvailableAsync().then((ok) => (ok ? StoreReview.requestReview() : undefined)).catch(() => undefined); }, 2500); }
   };
-  const start = () => { const s = E.newGame({ origin: setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
+  const start = (origin?: string) => { const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
   const resume = () => { if (!saved) return; gRef.current = saved; setSpeed(0); setScreen('game'); redraw(); };
   const spark = (id: number) => { const s = gRef.current; if (!s) return; const k = s.sparks.find((x) => x.id === id); const v = E.collectSpark(s, id); if (v) { play(k?.blessed ? 'bless' : 'chime'); buzz('light'); flash('+' + v + ' Grace'); redraw(); } };
   const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { play('bless'); buzz('success'); saveRun(s); redraw(); } };
+  const onEra = () => { const s = gRef.current; if (s) { E.dismissEra(s); saveRun(s); redraw(); } };
+  const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
   const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { buzz('light'); saveRun(s); redraw(); } };
   const share = async () => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; try { await Share.share({ message: msg }); } catch { flash('Sharing is not available here'); } };
   const rate = async () => { try { if (await StoreReview.isAvailableAsync()) { await StoreReview.requestReview(); return; } } catch { /* fall through */ } const url = StoreReview.storeUrl(); if (url) Linking.openURL(url).catch(() => undefined); else flash('Thank you! Rating opens once Spread the Gospel is on the App Store'); };
@@ -113,13 +115,14 @@ function Root() {
     <View style={{ flex: 1, backgroundColor: C.parchment }}>
       <View style={st.header}>
         <Pressable testID="menu" onPress={() => { saveRun(g); setSaved(g.status === 'playing' ? g : null); setScreen('title'); }} style={st.hbtn}><Text style={st.hbtxt}>{'\u2039'}</Text></Pressable>
-        <View style={{ flex: 1, marginLeft: 8 }}><Text style={{ color: C.amber, fontSize: 11, fontWeight: '700', letterSpacing: 2 }}>SPREAD THE GOSPEL</Text><Text testID="date" style={{ color: C.white, fontSize: 17, fontWeight: '700', fontFamily: SERIF }}>{E.dateLabel(g)}</Text></View>
+        <View style={{ flex: 1, marginLeft: 8 }}><Text numberOfLines={1} style={{ color: C.amber, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 }}>{'ERA ' + E.eraOf(g).n + ' OF 5'}</Text><Text testID="date" numberOfLines={1} style={{ color: C.white, fontSize: 17, fontWeight: '700', fontFamily: SERIF }}>{E.dateLabel(g)}</Text></View>
         {([0, 1, 2] as const).map((v) => <Pressable key={v} testID={'speed-' + v} onPress={() => setSpeed(v)} style={[st.speed, speed === v ? { backgroundColor: C.amber } : null]}><Text style={{ color: speed === v ? C.blue : C.white, fontWeight: '800', fontSize: 14 }}>{v === 0 ? '\u275A\u275A' : v + '\u00d7'}</Text></Pressable>)}
         <Pressable testID="open-settings" onPress={() => setSheet({ k: 'settings' })} style={st.hbtn}><Text style={st.hbtxt}>{'\u2699'}</Text></Pressable>
       </View>
+       <View testID="era-banner" style={st.eraBar}><Text numberOfLines={1} style={{ color: C.blue, fontWeight: '800', fontSize: 13, flexShrink: 1 }}>{E.eraBanner(g)}</Text><View style={{ flexDirection: 'row', gap: 4, marginLeft: 8 }}>{ERAS.map((e, i) => <View key={e.id} style={{ width: 22, height: 6, borderRadius: 3, backgroundColor: i < g.era ? C.gold : i === g.era ? C.amber : '#D9D2C2' }} />)}</View></View>
       <Pressable testID="ticker" onPress={() => setSheet({ k: 'chronicle' })} style={st.ticker}><Text style={{ color: C.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1.5 }}>WORLD CHRONICLE</Text><Text numberOfLines={1} style={{ color: C.ink, fontSize: 13, marginTop: 2, fontFamily: SERIF }}>{g.ticker[0]?.text ?? ''}</Text></Pressable>
       <MapScroller g={g} onRegion={(id) => setSheet({ k: 'region', id })} onSpark={spark} />
-      <View style={{ paddingHorizontal: 14 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 16 }}>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           <Stat label="Faithful" value={pct(avg)} testID="stat-faithful" /><Stat label="Illuminated" value={E.litCount(g) + ' / 14'} testID="stat-lit" /><Stat label="Grace" value={'\u2726 ' + g.grace} gold testID="stat-grace" />
         </View>
@@ -132,18 +135,19 @@ function Root() {
           <Btn flex testID="open-gifts" label={affordable ? 'Gifts of Grace \u2022' : 'Gifts of Grace'} onPress={() => setSheet({ k: 'tree', tree: 'outreach' })} />
           <Btn flex testID="open-regions" kind="blue" label="Regions" onPress={() => setSheet({ k: 'regions' })} />
         </View>
-        <T s={12} c={C.sub} center mt={8}>Tap golden sparks to gather Grace. Swipe the map to explore.</T>
-      </View>
+        <T s={12} c={C.sub} center mt={8}>Tap golden sparks for Grace. Tap a region for missions.</T>
+      </ScrollView>
       {toast ? <View pointerEvents="none" style={st.toast}><Text style={{ color: C.blue, fontWeight: '800' }}>{toast}</Text></View> : null}
     </View>
     {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} /></SheetView> : null}
-    {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} /></SheetView> : null}
-    {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{(g.regions[r.id].lit ? '\u2726 ' : '') + r.name}</T><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</SheetView> : null}
-    {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{'Day ' + t.day}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
-    {ev && g.status === 'playing' && !sheet ? <View style={st.scrim}><View testID="event" style={st.modal}><T s={11} b c={C.gold}>A DECISION FOR THE MISSION</T><T s={24} serif b mt={4}>{ev.title}</T><T mt={8} c={C.sub}>{E.eventText(g, ev.body)}</T>
+    {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} /></SheetView> : null}
+    {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T b n={1}>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</SheetView> : null}
+    {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
+    {g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
+    {ev && g.status === 'playing' && !sheet && g.eraNotice === null ? <View style={st.scrim}><View testID="event" style={st.modal}><T s={11} b c={C.gold}>{E.eraBanner(g).toUpperCase() + ' · DECISION'}</T><T s={24} serif b mt={4}>{ev.title}</T><T mt={8} c={C.sub}>{E.eventText(g, ev.body)}</T>
       {(['a', 'b'] as const).map((c) => <Pressable key={c} testID={'choice-' + c} disabled={!E.canAfford(g, c)} onPress={() => choose(c)} style={[st.choice, !E.canAfford(g, c) ? { opacity: 0.45 } : null]}><T b s={17}>{ev[c].label}</T><T s={13} c={C.sub} mt={3}>{ev[c].line + (E.canAfford(g, c) ? '' : ' (not enough Grace)')}</T></Pressable>)}</View></View> : null}
     {g.status !== 'playing' ? <EndScreen g={g} meta={meta} onShare={share} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
-    {tutorial >= 0 ? <Tutorial step={tutorial} onNext={() => { if (tutorial >= 2) { setTutorial(-1); updateMeta((m) => ({ ...m, tutorialDone: true })); } else setTutorial(tutorial + 1); }} /> : null}
+    {tutorial >= 0 ? <Tutorial step={tutorial} onNext={() => { if (tutorial >= 3) { setTutorial(-1); updateMeta((m) => ({ ...m, tutorialDone: true })); } else setTutorial(tutorial + 1); }} /> : null}
     {overlay}
   </SafeAreaView>);
 }
@@ -170,23 +174,30 @@ function Tree(p: { g: E.GameState; tree: TreeId; sel?: string; setTree: (t: Tree
   return <>
     <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>{TREES.map((t) => <Pressable key={t.id} testID={'tree-' + t.id} onPress={() => p.setTree(t.id)} style={{ flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: p.tree === t.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line }}><Text style={{ color: p.tree === t.id ? C.white : C.blue, fontWeight: '700', fontSize: 13 }}>{t.name}</Text></Pressable>)}</View>
     <T s={13} c={C.sub} mt={8}>{TREES.find((t) => t.id === p.tree)!.blurb}</T>
-    {list.map((x) => { const owned = g.owned.includes(x.id); const avail = E.giftAvailable(g, x.id); const cost = E.giftCost(g, x.id); const sel = p.sel === x.id;
-      return <Card key={x.id} testID={'gift-' + x.id} selected={sel} onPress={() => p.setTree(p.tree, x.id)} style={{ opacity: avail || owned ? 1 : 0.55 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: owned ? C.gold : avail ? '#F7EBCD' : '#ECE7DC', marginRight: 10 }}><Text style={{ color: owned ? C.white : C.gold, fontWeight: '800' }}>{owned ? '\u2713' : '\u2726'}</Text></View>
-          <View style={{ flex: 1 }}><T b>{x.name}</T><T s={12} c={C.sub}>{owned ? 'Granted' : avail ? cost + ' Grace' : x.modernOnly && g.scenario === 'apostolic' ? 'Not invented yet in this era' : 'Needs ' + x.requires.map((r) => GIFTS.find((y) => y.id === r)!.name).join(', ')}</T></View></View>
+    {ERAS.map((era, ei) => { const items = list.filter((x) => x.era === era.id); if (!items.length) return null; const open = ei <= g.era; return <View key={era.id}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}><View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: open ? C.blue : '#D9D2C2' }}><Text style={{ color: open ? C.white : C.sub, fontSize: 11, fontWeight: '800' }}>{'ERA ' + era.n}</Text></View><T s={13} b c={open ? C.blue : C.sub}>{'  ' + era.name + ' · ' + era.span}</T></View>
+      {items.map((x) => { const owned = g.owned.includes(x.id); const avail = E.giftAvailable(g, x.id); const cost = E.giftCost(g, x.id); const sel = p.sel === x.id;
+      return <Card key={x.id} testID={'gift-' + x.id} selected={sel} onPress={() => p.setTree(p.tree, x.id)} style={{ opacity: avail || owned ? 1 : 0.6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: owned ? C.gold : avail ? '#F7EBCD' : '#ECE7DC', marginRight: 10 }}><Text style={{ color: owned ? C.white : C.gold, fontWeight: '800' }}>{owned ? '\u2713' : open ? '\u2726' : '\u{1F512}'}</Text></View>
+          <View style={{ flex: 1 }}><T b>{x.name}</T><T s={12} c={!open ? C.gold : C.sub} b={!open}>{owned ? 'Granted' : !open ? 'Unlocks in ' + era.name + ' \u00b7 ' + (era.startYear < 1000 ? 'AD ' + era.startYear : era.startYear + 's') : avail ? cost + ' Grace' : 'Needs ' + x.requires.map((r) => GIFTS.find((y) => y.id === r)!.name).join(', ')}</T></View>{avail && !owned ? <T s={13} b c={E.canBuy(g, x.id) ? C.gold : C.sub}>{'\u2726 ' + cost}</T> : null}</View>
         {sel ? <><T s={14} mt={8}>{x.line}</T>{!owned && avail ? <Btn testID="buy" label={E.canBuy(g, x.id) ? 'Buy for \u2726 ' + cost : 'Need \u2726 ' + cost + ' (you have ' + g.grace + ')'} disabled={!E.canBuy(g, x.id)} onPress={() => p.onBuy(x.id)} /> : null}</> : null}
-      </Card>; })}
+      </Card>; })}</View>; })}
   </>;
 }
-function RegionInspector(p: { g: E.GameState; id: RegionId }) {
+function RegionInspector(p: { g: E.GameState; id: RegionId; onMission: (k: MissionId, id: RegionId) => void }) {
   const r = REGION_BY_ID[p.id]; const s = p.g.regions[p.id]; const level = (v: number) => (v > 0.66 ? 'High' : v > 0.33 ? 'Medium' : 'Low'); const target = E.diff(p.g).target;
   const recept = E.receptivity(p.g, p.id);
   return <>
     <Card><T s={12} b c={C.sub}>FAITHFUL</T><T s={34} serif b c={s.reached ? C.gold : C.sub}>{s.reached ? pct(s.f) : 'Not yet reached'}</T><Bar v={s.f / target} colour={s.lit ? C.gold : C.blueSoft} h={10} /><T s={13} c={C.sub} mt={6}>{(s.lit ? 'Illuminated. ' : 'Illuminated at ' + pct(target) + '. ') + Math.round(s.f * r.pop) + ' million of ' + r.pop + ' million people.'}</T></Card>
-    {s.persecution > 0 ? <Card style={{ borderColor: C.danger }}><T b c={C.danger}>Persecution wave</T><T s={13} c={C.sub} mt={4}>{'Believers meet in secret for about ' + s.persecution + ' more days. Steadfastness gifts weaken persecution.'}</T></Card> : null}
+    <Card testID="missions"><T s={12} b c={C.sub}>REGIONAL MISSIONS</T><T s={12} c={C.sub} mt={2}>Spend Grace here to respond to this region directly.</T>
+      {(s.reached ? (['boost', 'shield'] as MissionId[]) : (['plant'] as MissionId[])).map((k) => { const ok = E.missionAvailable(p.g, k, p.id); const cost = E.missionCost(p.g, k); const can = E.canMission(p.g, k, p.id);
+        const why = !ok ? (k === 'plant' ? 'Reach a neighbour first' + (r.newWorld && !E.mods(p.g).oceanic ? ', or buy Ocean Missions' : '') : k === 'boost' ? 'Boost active for ' + (s.boostUntil - p.g.day) + ' more days' : 'Shielded for ' + (s.shieldUntil - p.g.day) + ' more days') : '';
+        return <View key={k} style={{ marginTop: 10 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{MISSIONS[k].name}</T><T b c={C.gold}>{'\u2726 ' + cost}</T></View><T s={12} c={C.sub}>{why || MISSIONS[k].line}</T><Btn small testID={'mission-' + k} disabled={!can} label={!ok ? 'Not available now' : can ? MISSIONS[k].name + ' \u00b7 \u2726 ' + cost : 'Need \u2726 ' + cost + ' (you have ' + p.g.grace + ')'} onPress={() => p.onMission(k, p.id)} /></View>; })}
+    </Card>
+    {s.persecution > 0 ? <Card style={{ borderColor: C.danger }}><T b c={C.danger}>Persecution wave</T><T s={13} c={C.sub} mt={4}>{'Believers meet in secret for about ' + s.persecution + ' more days. A Persecution Shield ends it now; Steadfastness gifts weaken it.'}</T></Card> : null}
     <Card><T s={12} b c={C.sub}>CHARACTER</T>
-      {[['Secularism', level(r.secular), 'Apologetics, Synods and Sacred Art help'], ['Wealth', level(r.wealth), r.wealth > 0.6 ? 'Radio, Schools and Digital work best' : 'Feeding the Poor and Hospitals work best'], ['Hostility', level(r.hostility), 'Dialogue and Underground Church help'], ['Openness now', recept > 0.9 ? 'Warm' : recept > 0.5 ? 'Cautious' : 'Cold', 'How quickly faith grows here today']].map(([a, b, c]) => <View key={a} style={{ marginTop: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{a}</T><T b c={C.blue}>{b}</T></View><T s={12} c={C.sub}>{c}</T></View>)}</Card>
-    <Card><T s={12} b c={C.sub}>ROUTES</T><T s={13} mt={4}>{'Neighbours: ' + r.neighbours.map((n) => REGION_BY_ID[n].name).join(', ')}</T><T s={13} mt={4}>{(r.sea ? 'Sea port' : 'Landlocked') + (r.air ? ' \u00b7 Airports' : '')}</T></Card>
+      {[['Secularism', level(r.secular), 'Councils, Apologetics and Synods help'], ['Wealth', level(r.wealth), r.wealth > 0.6 ? 'Manuscripts, Radio, Television and the Web work best' : 'Almsgiving, Hospitals and Relief work best'], ['Hostility', level(r.hostility), 'Dialogue and Underground Church help'], ['Openness now', recept > 0.9 ? 'Warm' : recept > 0.5 ? 'Cautious' : 'Cold', 'How quickly faith grows here today']].map(([a, b, c]) => <View key={a} style={{ marginTop: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{a}</T><T b c={C.blue}>{b}</T></View><T s={12} c={C.sub}>{c}</T></View>)}</Card>
+    <Card><T s={12} b c={C.sub}>ROUTES</T><T s={13} mt={4}>{'Neighbours: ' + r.neighbours.map((n) => REGION_BY_ID[n].name).join(', ')}</T><T s={13} mt={4}>{(r.sea ? (r.newWorld ? 'Across the ocean: needs Ocean Missions by sea' : 'Sea port') : 'Landlocked') + (r.air ? ' \u00b7 Airports' : '')}</T></Card>
     <Card><T s={12} b c={C.sub}>PATRON SAINT</T><T serif s={17} mt={4}>{s.lit ? r.patron : r.patron + ' (named when illuminated)'}</T></Card>
   </>;
 }
@@ -203,20 +214,20 @@ function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => voi
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}><Stat label="Missions won" value={String(p.meta.wins)} /><Stat label="Best score" value={String(p.meta.best)} /><Stat label="Saints" value={p.meta.saints.length + '/14'} /></View>
   </ScrollView>;
 }
-function Setup(p: { meta: Meta; setup: { scenario: ScenarioId; difficulty: Difficulty; origin: string }; setSetup: (s: { scenario: ScenarioId; difficulty: Difficulty; origin: string }) => void; onBack: () => void; onStart: () => void }) {
-  const us = unlockedScenarios(p.meta); const ud = unlockedDifficulties(p.meta); const sc = SCENARIOS.find((x) => x.id === p.setup.scenario)!;
+function Setup(p: { meta: Meta; setup: { scenario: ScenarioId; difficulty: Difficulty; origin: string }; setSetup: (s: { scenario: ScenarioId; difficulty: Difficulty; origin: string }) => void; onBack: () => void; onStart: (origin: string) => void }) {
+  const us = unlockedScenarios(p.meta); const ud = unlockedDifficulties(p.meta); const sc = SCENARIOS.find((x) => x.id === p.setup.scenario)!; const originOk = (id: string) => !sc.ancientOnly || !!ORIGINS.find((o) => o.id === id)?.ancient; const chosen = originOk(p.setup.origin) ? p.setup.origin : 'jerusalem';
   return <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 120 }}>
     <Pressable testID="back" onPress={p.onBack}><T c={C.blue} b>{'\u2039 Back'}</T></Pressable>
     <T s={30} serif b c={C.blue} mt={8}>Choose your mission</T>
-    <T s={12} b c={C.sub} mt={14}>{'1 \u00b7 WHERE DOES IT BEGIN?'}</T>
-    {ORIGINS.map((o) => { const locked = !!sc.forcedOrigin && sc.forcedOrigin !== o.id; return <Card key={o.id} testID={'origin-' + o.id} selected={(sc.forcedOrigin ?? p.setup.origin) === o.id} onPress={locked ? undefined : () => p.setSetup({ ...p.setup, origin: o.id })} style={{ opacity: locked ? 0.4 : 1 }}>
+    <T s={12} b c={C.sub} mt={14}>{'1 \u00b7 MODE'}</T>
+    {SCENARIOS.map((s) => { const ok = us.includes(s.id); return <Card key={s.id} testID={'scn-' + s.id} selected={p.setup.scenario === s.id} onPress={ok ? () => p.setSetup({ ...p.setup, scenario: s.id }) : undefined} style={{ opacity: ok ? 1 : 0.5 }}><T b s={17}>{(ok ? '' : '\u{1F512} ') + s.name}</T><T s={13} c={C.sub} mt={2}>{s.line}</T>{!ok ? <T s={12} b c={C.gold} mt={4}>{'Unlock: ' + s.unlock}</T> : null}</Card>; })}
+    <T s={12} b c={C.sub} mt={18}>{'2 \u00b7 WHERE DOES IT BEGIN?'}</T>
+    {ORIGINS.filter((o) => originOk(o.id)).map((o) => { const locked = false; return <Card key={o.id} testID={'origin-' + o.id} selected={chosen === o.id} onPress={locked ? undefined : () => p.setSetup({ ...p.setup, origin: o.id })} style={{ opacity: locked ? 0.4 : 1 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b s={17}>{o.city}</T><T s={13} c={C.sub}>{REGION_BY_ID[o.region].name}</T></View><T s={13} c={C.gold} b mt={4}>{o.trait}</T><T s={13} c={C.sub}>{o.traitLine}</T></Card>; })}
-    <T s={12} b c={C.sub} mt={18}>{'2 \u00b7 DIFFICULTY'}</T>
+    <T s={12} b c={C.sub} mt={18}>{'3 \u00b7 DIFFICULTY'}</T>
     <View style={{ flexDirection: 'row', gap: 6 }}>{DIFFICULTIES.map((d) => { const ok = ud.includes(d.id); return <Pressable key={d.id} testID={'diff-' + d.id} disabled={!ok} onPress={() => p.setSetup({ ...p.setup, difficulty: d.id })} style={{ flex: 1, marginTop: 8, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: p.setup.difficulty === d.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line, opacity: ok ? 1 : 0.45 }}><Text style={{ fontWeight: '700', color: p.setup.difficulty === d.id ? C.white : C.blue }}>{(ok ? '' : '\u{1F512} ') + d.name}</Text></Pressable>; })}</View>
     <T s={13} c={C.sub} mt={6}>{DIFFICULTIES.find((d) => d.id === p.setup.difficulty)!.line}</T>
-    <T s={12} b c={C.sub} mt={18}>{'3 \u00b7 ERA'}</T>
-    {SCENARIOS.map((s) => { const ok = us.includes(s.id); return <Card key={s.id} testID={'scn-' + s.id} selected={p.setup.scenario === s.id} onPress={ok ? () => p.setSetup({ ...p.setup, scenario: s.id }) : undefined} style={{ opacity: ok ? 1 : 0.5 }}><T b s={17}>{(ok ? '' : '\u{1F512} ') + s.name}</T><T s={13} c={C.sub} mt={2}>{s.line}</T>{!ok ? <T s={12} b c={C.gold} mt={4}>{'Unlock: ' + s.unlock}</T> : null}</Card>; })}
-  </ScrollView><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: 'rgba(245,240,230,0.96)' }}><Btn testID="begin" label="Begin Mission" onPress={p.onStart} /></View></View>;
+  </ScrollView><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: 'rgba(245,240,230,0.96)' }}><Btn testID="begin" label={sc.id === 'campaign' ? 'Begin in AD 33' : 'Begin Mission'} onPress={() => { if (chosen !== p.setup.origin) p.setSetup({ ...p.setup, origin: chosen }); p.onStart(chosen); }} /></View></View>;
 }
 function EndScreen(p: { g: E.GameState; meta: Meta; onShare: () => void; onAgain: () => void; onHome: () => void }) {
   const won = p.g.status === 'won';
@@ -225,9 +236,9 @@ function EndScreen(p: { g: E.GameState; meta: Meta; onShare: () => void; onAgain
     <T s={32} serif b c={C.blue} center mt={4}>{won ? 'The world is illuminated' : 'The mission falters'}</T>
     <T center c={C.sub} mt={6}>{won ? 'Every region now shines with faith. Glory to God!' : 'Secular Drift overwhelmed the mission. Every great mission begins again.'}</T>
     <Card style={{ alignItems: 'center' }}><T s={12} b c={C.sub}>SAINT PATRON RANK</T><T s={24} serif b c={C.gold} mt={4}>{E.rank(p.g)}</T><T s={13} c={C.sub}>{'Score ' + E.score(p.g) + ' / 100'}</T></Card>
-    <View style={{ flexDirection: 'row', gap: 8 }}><Stat label="Years" value={String(Math.round((p.g.day / 365) * 10) / 10)} /><Stat label="Lit" value={E.litCount(p.g) + '/14'} /><Stat label="Faithful" value={pct(E.regionAvgPct(p.g))} /></View>
+    <View style={{ flexDirection: 'row', gap: 8 }}><Stat label={E.scen(p.g).calendar ? 'Years' : 'Reached'} value={E.scen(p.g).calendar ? String(Math.round((p.g.day / 365) * 10) / 10) : E.yearLabel(E.dateOf(p.g).y)} /><Stat label="Lit" value={E.litCount(p.g) + '/14'} /><Stat label="Faithful" value={pct(E.regionAvgPct(p.g))} /></View>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Stat label="Sparks" value={String(p.g.stats.sparks)} /><Stat label="Gifts" value={p.g.owned.length + '/' + GIFTS.length} /><Stat label="Peak drift" value={String(Math.round(p.g.stats.peakDrift))} /></View>
-    {won && p.g.difficulty !== 'apostle' ? <Card><T b c={C.gold}>New challenge unlocked</T><T s={13} c={C.sub} mt={2}>{p.g.difficulty === 'missionary' ? 'Apostle difficulty and the Age of Renewal are now open.' : 'The Apostolic Age is now open. Try Missionary next.'}</T></Card> : null}
+    {won && p.g.difficulty !== 'apostle' ? <Card><T b c={C.gold}>New challenge unlocked</T><T s={13} c={C.sub} mt={2}>{p.g.difficulty === 'missionary' ? 'Apostle difficulty and the Age of Renewal are now open.' : 'Try Missionary next to unlock Apostle and the Age of Renewal.'}</T></Card> : null}
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
@@ -237,16 +248,24 @@ function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onT
     <Card><Toggle label="Sound" on={p.meta.sound} k="sound" /><Toggle label="Haptics" on={p.meta.haptics} k="haptics" /></Card>
     <Card><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
     <Card><Btn kind="quiet" small testID="privacy" label="Privacy Policy" onPress={() => p.onLegal('privacy')} /><Btn kind="quiet" small testID="terms" label="Terms of Use" onPress={() => p.onLegal('terms')} /><Btn kind="quiet" small testID="contact" label={'Contact \u00b7 ' + SUPPORT.email} onPress={p.onContact} /></Card>
-    <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel 1.0.0 \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
+    <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel 1.0.0 (2) \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
   </>;
 }
 function Legal(p: { doc: 'privacy' | 'terms' }) {
   const body = p.doc === 'privacy' ? 'Spread the Gospel does not collect, sell or share personal data. Your progress, scores and settings are stored only on your device. There are no accounts, no advertising and no tracking. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. Purchases, if any are offered in future, are governed by the Apple Media Services Terms.';
   return <><Card><T>{body}</T></Card><Btn kind="quiet" small label={'Read the full ' + (p.doc === 'privacy' ? 'Privacy Policy' : 'Terms') + ' online'} onPress={() => Linking.openURL(p.doc === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined)} /></>;
 }
+function EraCard(p: { g: E.GameState; onGo: () => void }) {
+  const era = E.eraOf(p.g); const fresh = GIFTS.filter((x) => ERA_IDX[x.era] === p.g.era);
+  return <View style={st.scrim}><View testID="era-unlocked" style={[st.modal, { backgroundColor: C.blue }]}>
+    <T s={12} b c={C.amber} center>{'\u2726 ERA ' + era.n + ' OF 5 UNLOCKED \u2726'}</T><T s={30} serif b c={C.white} center mt={4}>{era.name}</T><T s={14} c={C.amber} center b>{E.eraBanner(p.g)}</T>
+    <T s={15} c="#DCE5F2" center mt={10}>{era.line}</T>
+    <View style={{ backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 12, marginTop: 14 }}><T s={11} b c={C.amber}>{fresh.length + ' NEW GIFTS OF GRACE \u00b7 +' + E.ERA_BONUS + ' GRACE'}</T>{fresh.map((x) => <T key={x.id} s={14} c={C.white} mt={4} n={1}>{'\u2726 ' + x.name}</T>)}</View>
+    <Btn testID="era-go" label="Onward" onPress={p.onGo} /></View></View>;
+}
 function Tutorial(p: { step: number; onNext: () => void }) {
-  const steps = [['Gather Grace', 'Golden sparks appear where faith is growing. Tap them quickly to collect Grace.'], ['Choose your gifts', 'Spend Grace on Outreach, Works of Mercy and Steadfastness to spread and deepen faith.'], ['Beat the Drift', 'Secular Drift rises over time. Light all 14 regions before it reaches 100.']];
-  return <View style={st.scrim}><View testID="tutorial" style={st.modal}><T s={11} b c={C.gold}>{'HOW TO PLAY \u00b7 ' + (p.step + 1) + ' OF 3'}</T><T s={26} serif b mt={4}>{steps[p.step][0]}</T><T mt={8} c={C.sub} s={16}>{steps[p.step][1]}</T><Btn testID="tutorial-next" label={p.step >= 2 ? 'Begin' : 'Next'} onPress={p.onNext} /></View></View>;
+  const steps = [['Gather Grace', 'Golden sparks appear where faith is growing. Tap them quickly to collect Grace.'], ['Five eras unfold', 'Begin in AD 33 with Roman roads. Printing, radio, television, the web and satellites unlock as history moves on.'], ['Act region by region', 'Tap any region to plant a mission, boost a hotspot or shield persecuted believers.'], ['Beat the Drift', 'Secular Drift rises faster in modern times. Light all 14 regions before it reaches 100.']];
+  return <View style={st.scrim}><View testID="tutorial" style={st.modal}><T s={11} b c={C.gold}>{'HOW TO PLAY \u00b7 ' + (p.step + 1) + ' OF 4'}</T><T s={26} serif b mt={4}>{steps[p.step][0]}</T><T mt={8} c={C.sub} s={16}>{steps[p.step][1]}</T><Btn testID="tutorial-next" label={p.step >= 3 ? 'Begin' : 'Next'} onPress={p.onNext} /></View></View>;
 }
 const st = StyleSheet.create({
   header: { backgroundColor: C.blue, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8 },
@@ -259,5 +278,6 @@ const st = StyleSheet.create({
   choice: { backgroundColor: C.white, borderRadius: 16, padding: 14, marginTop: 10, borderWidth: 1, borderColor: C.line, minHeight: 64 },
   edge: { position: 'absolute', bottom: 8, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 4 },
   edgeTxt: { color: C.blue, fontWeight: '800', fontSize: 14 },
+  eraBar: { backgroundColor: '#F7EBCD', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 7, borderBottomWidth: 1, borderColor: C.line },
   toast: { position: 'absolute', top: 120, alignSelf: 'center', backgroundColor: C.amber, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
 });
