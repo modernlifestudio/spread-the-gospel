@@ -1,3 +1,4 @@
+import { difficultyOpen, scenarioOpen } from '../engine/entitlements';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { GameState } from '../engine/game';
 import type { Difficulty, ScenarioId } from '../content/data';
@@ -8,5 +9,5 @@ export async function loadRun(): Promise<GameState | null> { try { const s = awa
 export async function saveRun(g: GameState | null) { try { if (!g || g.status !== 'playing') await AsyncStorage.removeItem(RUN); else await AsyncStorage.setItem(RUN, JSON.stringify(g)); } catch { /* storage full or unavailable: never block play */ } }
 export async function loadMeta(): Promise<Meta> { try { const s = await AsyncStorage.getItem(META); return s ? { ...DEFAULT_META, ...JSON.parse(s) } : { ...DEFAULT_META }; } catch { return { ...DEFAULT_META }; } }
 export async function saveMeta(m: Meta) { try { await AsyncStorage.setItem(META, JSON.stringify(m)); } catch { /* ignore */ } }
-export function unlockedScenarios(m: Meta): ScenarioId[] { const u: ScenarioId[] = ['campaign', 'modern']; if ((m.winsBy.missionary ?? 0) + (m.winsBy.apostle ?? 0) > 0) u.push('renewal'); return u; }
-export function unlockedDifficulties(m: Meta): Difficulty[] { const u: Difficulty[] = ['pilgrim', 'missionary']; if ((m.winsBy.missionary ?? 0) + (m.winsBy.apostle ?? 0) > 0) u.push('apostle'); return u; }
+export function unlockedScenarios(_m: Meta, full = false): ScenarioId[] { return (['campaign', 'modern', 'renewal'] as ScenarioId[]).filter((id) => scenarioOpen(id, full)); }
+export function unlockedDifficulties(_m: Meta, full = false): Difficulty[] { return (['pilgrim', 'missionary', 'apostle'] as Difficulty[]).filter((id) => difficultyOpen(id, full)); }

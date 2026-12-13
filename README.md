@@ -2,7 +2,7 @@
 
 Original iOS strategy game by Modern Life Studio. Carry the Gospel from Jerusalem in AD 33 through five eras — Early Church, Christendom & Print, Broadcast, Digital and Future Horizon — and illuminate every region of the world before Secular Drift overwhelms the mission.
 
-Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, TypeScript 5.6, react-native-svg 15.8, AsyncStorage, Vitest. Bundle ID `com.modernlifestudio.spreadthegospel`, version **1.0.0 (3)**.
+Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, TypeScript 5.6, react-native-svg 15.8, AsyncStorage, Vitest. Bundle ID `com.modernlifestudio.spreadthegospel`, version **1.0.0 (4)**.
 
 ## Layout
 - `src/content/data.ts`: 14 regions, **5 eras**, **42 era-gated gifts** (Outreach 16 / Mercy 14 / Steadfast 12), origins, 3 modes, difficulties, feasts, regional missions.
@@ -20,4 +20,9 @@ Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, Typ
 ## Commands
 `npm test` · `npx tsc --noEmit` · `npm run balance` · `npx expo export --platform ios` · visual QA: export web to `dist-web`, serve on port 8796, `PORT=8796 node scripts/qa-v3.cjs` (states from scripts/qa-states-v3.ts).
 
-Repository: modernlifestudio/spread-the-gospel (private). Internal TestFlight builds come from `.github/workflows/ios-release.yml` (manual run); see the `ci` folder.
+Repository: modernlifestudio/spread-the-gospel (public). Internal TestFlight builds come from `.github/workflows/ios-release.yml` (manual run); see the `ci` folder.
+
+## Build 4: Full Mission Unlock and submission package
+- Monetisation: free to start plus one non-consumable, Full Mission Unlock (com.modernlifestudio.spreadthegospel.fullunlock): src/engine/entitlements.ts (rules), src/ui/iap.ts (StoreKit via react-native-iap). Free: Quick Modern Run and The Great Commission to 1900 on Pilgrim/Missionary. The run pauses on the unlock screen at 1900 with progress saved.
+- Balance: Plant a Mission and Persecution Shield ease Secular Drift, so thoughtful play beats buying a gift every month (BALANCE-RESULTS.txt).
+- App Store package: appstore/README.md. Visual QA: qa-v4/ (scripts/qa-v4.cjs).

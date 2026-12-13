@@ -77,14 +77,15 @@ export function driftRate(s: GameState, m = mods(s)): number {
 }
 /** Tuned by scripts/balance.ts (40 runs per difficulty). */
 /** Global balance knobs, tuned with scripts/tune.ts and scripts/balance.ts. */
-export const TUNE = { driftFaith: 1, db: 1.37, ce: 1.2 };
+/** Build 4: Plant a Mission and Persecution Shield now each ease Secular Drift, and missions escalate in cost more gently, so thoughtful regional play beats buying a gift every month (Apostle quirk fix). */
+export const TUNE = { driftFaith: 1, db: 1.42, ce: 1.2, plantDrift: 4, plantF: 0.012, missionScale: 0.25, shieldDrift: 4 };
 /** Decision log: ticks at which the player faced an event or era card (for pacing checks). */
 export function decisionDays(s: GameState): number[] { return s.stats.decisions ?? []; }
 /** Can a sea link join these two regions right now? */
 function seaOk(a: RegionId, b: RegionId, m: Mods) { const A = REGION_BY_ID[a], B = REGION_BY_ID[b]; if (!A.sea || !B.sea) return false; return !(A.newWorld || B.newWorld) || m.oceanic > 0; }
 
 // Regional Missions
-export function missionCost(s: GameState, k: MissionId): number { return MISSIONS[k].base + Math.floor(s.stats.missions * 0.4); }
+export function missionCost(s: GameState, k: MissionId): number { return MISSIONS[k].base + Math.floor(s.stats.missions * TUNE.missionScale); }
 export function canPlant(s: GameState, id: RegionId, m = mods(s)): boolean {
   if (s.regions[id].reached) return false; const r = REGION_BY_ID[id];
   return REGIONS.some((o) => { const so = s.regions[o.id]; if (!so.reached || so.f < 0.02) return false; return o.neighbours.includes(id) || seaOk(o.id, id, m) || (m.air > 0 && o.air && r.air) || m.digital > 0; });
@@ -98,9 +99,9 @@ export function missionAvailable(s: GameState, k: MissionId, id: RegionId): bool
 export function canMission(s: GameState, k: MissionId, id: RegionId): boolean { return missionAvailable(s, k, id) && s.grace >= missionCost(s, k); }
 export function runMission(s: GameState, k: MissionId, id: RegionId): boolean {
   if (!canMission(s, k, id)) return false; s.grace -= missionCost(s, k); s.stats.missions++; const st = s.regions[id]; const r = REGION_BY_ID[id];
-  if (k === 'plant') { st.reached = true; st.f = Math.max(st.f, 0.012); const from = REGIONS.find((o) => s.regions[o.id].reached && o.id !== id && o.neighbours.includes(id)) ?? REGIONS.find((o) => s.regions[o.id].reached && o.id !== id)!; s.routes.unshift({ from: from.id, to: id, kind: 'mission', day: s.day }); if (s.routes.length > 20) s.routes.length = 20; news(s, 'Missionaries plant the first community in ' + r.name + '.'); }
+  if (k === 'plant') { st.reached = true; st.f = Math.max(st.f, TUNE.plantF); const from = REGIONS.find((o) => s.regions[o.id].reached && o.id !== id && o.neighbours.includes(id)) ?? REGIONS.find((o) => s.regions[o.id].reached && o.id !== id)!; s.routes.unshift({ from: from.id, to: id, kind: 'mission', day: s.day }); if (s.routes.length > 20) s.routes.length = 20; if (TUNE.plantDrift) s.drift = clamp(s.drift - TUNE.plantDrift, 0, 100); news(s, 'Missionaries plant the first community in ' + r.name + '.'); }
   else if (k === 'boost') { st.boostUntil = s.day + MISSIONS.boost.days; news(s, 'A Local Mission Boost fires up the faithful in ' + r.name + '.'); }
-  else { st.persecution = 0; st.shieldUntil = s.day + MISSIONS.shield.days; news(s, 'A Persecution Shield protects believers in ' + r.name + '.'); }
+  else { st.persecution = 0; st.shieldUntil = s.day + MISSIONS.shield.days; if (TUNE.shieldDrift) s.drift = clamp(s.drift - TUNE.shieldDrift, 0, 100); news(s, 'A Persecution Shield protects believers in ' + r.name + '.'); }
   return true;
 }
 

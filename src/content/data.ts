@@ -107,22 +107,22 @@ export interface ScenarioDef { id: ScenarioId; name: string; line: string; start
 export const SCENARIOS: ScenarioDef[] = [
   { id: 'campaign', name: 'The Great Commission', line: 'AD 33 to the future: five eras, from Roman roads to satellite meshes.', startYear: 33, unlock: 'Open from the start', ancientOnly: true, calendar: false, timeline: [[0, 33], [550, 500], [1150, 1900], [1650, 1990], [2100, 2030], [5000, 2130]], parDays: 2550, eraGrowth: [0.93, 0.47, 0.158, 0.158, 0.223], eraDrift: [0.0195, 0.0234, 0.0429, 0.0585, 0.0716], driftStart: 0, driftMult: 1, persMult: 1 },
   { id: 'modern', name: 'Quick Modern Run', line: 'Start in 2027 with the web, flights and phones. A faster mission.', startYear: 2027, unlock: 'Open from the start', calendar: true, oceanicFree: true, parDays: 1200, growthMult: 1.6, driftStart: 0, driftMult: 0.45, persMult: 1 },
-  { id: 'renewal', name: 'Age of Renewal', line: 'Faith is everywhere but fading fast in 2040. Rekindle the world.', startYear: 2040, unlock: 'Win on Missionary', calendar: true, oceanicFree: true, parDays: 900, growthMult: 1.6, driftStart: 12, driftMult: 0.45, persMult: 0.8, startFaith: { westernEurope: 0.18, britishIsles: 0.1, northernEurope: 0.06, easternEurope: 0.2, northAmerica: 0.2, centralAmerica: 0.3, southAmerica: 0.32, subSaharanAfrica: 0.25, oceania: 0.12, southeastAsia: 0.15 } },
+  { id: 'renewal', name: 'Age of Renewal', line: 'Faith is everywhere but fading fast in 2040. Rekindle the world.', startYear: 2040, unlock: 'Full Mission Unlock', calendar: true, oceanicFree: true, parDays: 900, growthMult: 1.6, driftStart: 12, driftMult: 0.45, persMult: 0.8, startFaith: { westernEurope: 0.18, britishIsles: 0.1, northernEurope: 0.06, easternEurope: 0.2, northAmerica: 0.2, centralAmerica: 0.3, southAmerica: 0.32, subSaharanAfrica: 0.25, oceania: 0.12, southeastAsia: 0.15 } },
 ];
 export const SCENARIO_BY_ID = Object.fromEntries(SCENARIOS.map((s) => [s.id, s])) as Record<ScenarioId, ScenarioDef>;
 
 export type Difficulty = 'pilgrim' | 'missionary' | 'apostle';
 export const DIFFICULTIES: { id: Difficulty; name: string; line: string; target: number; driftMult: number; growth: number }[] = [
   { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 0.8, growth: 1.12 },
-  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.13, growth: 1 },
-  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Unlocks after a Missionary win.', target: 0.66, driftMult: 1.15, growth: 0.95 },
+  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.18, growth: 1 },
+  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Part of the Full Mission Unlock.', target: 0.66, driftMult: 1.15, growth: 0.95 },
 ];
 
 /** Regional Missions: targeted actions on a single region. */
 export const MISSIONS = {
-  plant: { name: 'Plant a Mission', base: 7, line: 'Send missionaries to reach this region now.' },
+  plant: { name: 'Plant a Mission', base: 7, line: 'Send missionaries to reach this region now. A new community eases Secular Drift.' },
   boost: { name: 'Local Mission Boost', base: 6, days: 90, amount: 0.9, line: 'Faith grows 90% faster here for 90 days.' },
-  shield: { name: 'Persecution Shield', base: 6, days: 150, line: 'Ends persecution here and protects it for 150 days.' },
+  shield: { name: 'Persecution Shield', base: 6, days: 150, line: 'Ends persecution here, protects it for 150 days and eases Secular Drift.' },
 } as const;
 export type MissionId = keyof typeof MISSIONS;
 

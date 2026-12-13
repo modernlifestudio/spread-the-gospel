@@ -10,10 +10,13 @@ import { C, SERIF } from './src/ui/theme';
 import { GEO, MAP_H, MAP_W, dotsPath, litColour } from './src/ui/atlas';
 import * as E from './src/engine/game';
 import { DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type MissionId, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
+import { campaignLocked, canStart } from './src/engine/entitlements';
+import { fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, restorePurchases } from './src/ui/iap';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
 
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/privacy-policy/', terms: 'https://modernlife.studio/terms/' };
-type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'legal'; doc: 'privacy' | 'terms' };
+type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock' };
+const BUILD_LABEL = '1.0.0 (4)';
 const MAP_SCALE = 0.95; const VIEW_W = MAP_W * MAP_SCALE; const VIEW_H = MAP_H * MAP_SCALE;
 const pct = (f: number) => Math.round(f * 100) + '%';
 
@@ -66,6 +69,11 @@ function Root() {
   const [setup, setSetup] = useState<{ scenario: ScenarioId; difficulty: Difficulty; origin: string }>({ scenario: 'campaign', difficulty: 'missionary', origin: 'jerusalem' });
   const [toast, setToast] = useState<string | null>(null); const sounds = useRef<{ chime?: Audio.Sound; bless?: Audio.Sound }>({});
   const metaRef = useRef(meta); metaRef.current = meta;
+  const [full, setFull] = useState(false); const [price, setPrice] = useState<string | null>(null);
+  useEffect(() => { loadEntitlements().then((e) => setFull(e.fullUnlock)).catch(() => undefined); fetchProduct().then((p) => setPrice(p?.price ?? null)).catch(() => undefined);
+    return listenForPurchases((e) => { setFull(e.fullUnlock); redraw(); }); }, []);
+  const buyUnlock = async () => { const r = await purchaseFullUnlock(); setFull(r.entitlements.fullUnlock); if (r.ok) { buzz('success'); play('bless'); redraw(); } return r.message; };
+  const restoreUnlock = async () => { const r = await restorePurchases(); setFull(r.entitlements.fullUnlock); if (r.ok) redraw(); return r.message; };
   useEffect(() => { (async () => { const [m, r] = await Promise.all([loadMeta(), loadRun()]); setMeta(m); setSaved(r); setReady(true);
     try { const [a, b] = await Promise.all([Audio.Sound.createAsync(require('./assets/chime.wav')), Audio.Sound.createAsync(require('./assets/bless.wav'))]); sounds.current = { chime: a.sound, bless: b.sound }; } catch { /* audio unavailable */ } })(); }, []);
   const updateMeta = (fn: (m: Meta) => Meta) => { const n = fn(metaRef.current); setMeta(n); saveMeta(n); };
@@ -73,7 +81,7 @@ function Root() {
   const buzz = (k: 'light' | 'success') => { if (!metaRef.current.haptics) return; try { (k === 'light' ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light) : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)).catch(() => undefined); } catch { /* no haptics */ } };
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast((x) => (x === t ? null : x)), 1800); };
   const g = gRef.current;
-  const paused = speed === 0 || !!sheet || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || g?.status !== 'playing';
+  const paused = speed === 0 || !!sheet || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || g?.status !== 'playing' || (!!g && campaignLocked(g, full));
   useEffect(() => {
     if (screen !== 'game' || paused) return;
     const id = setInterval(() => { const s = gRef.current; if (!s) return; const before = s.status; const lit = E.litCount(s); E.tick(s);
@@ -89,7 +97,7 @@ function Root() {
       return { ...m, played: m.played + 1, wins: m.wins + (won ? 1 : 0), winsBy: won ? { ...m.winsBy, [s.difficulty]: (m.winsBy[s.difficulty] ?? 0) + 1 } : m.winsBy, best: Math.max(m.best, E.score(s)), bestDays: won ? Math.min(m.bestDays ?? 99999, s.day) : m.bestDays, saints }; });
     if (s.status === 'won' && !metaRef.current.rated) { updateMeta((m) => ({ ...m, rated: true })); setTimeout(() => { StoreReview.isAvailableAsync().then((ok) => (ok ? StoreReview.requestReview() : undefined)).catch(() => undefined); }, 2500); }
   };
-  const start = (origin?: string) => { const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
+  const start = (origin?: string) => { if (!canStart(setup.scenario, setup.difficulty, full)) { setSheet({ k: 'unlock' }); return; } const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
   const resume = () => { if (!saved) return; gRef.current = saved; setSpeed(0); setScreen('game'); redraw(); };
   const spark = (id: number) => { const s = gRef.current; if (!s) return; const k = s.sparks.find((x) => x.id === id); const v = E.collectSpark(s, id); if (v) { play(k?.blessed ? 'bless' : 'chime'); buzz('light'); flash('+' + v + ' Grace'); redraw(); } };
   const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { play('bless'); buzz('success'); saveRun(s); redraw(); } };
@@ -98,16 +106,17 @@ function Root() {
   const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { buzz('light'); saveRun(s); redraw(); } };
   const share = async () => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; try { await Share.share({ message: msg }); } catch { flash('Sharing is not available here'); } };
   const rate = async () => { try { if (await StoreReview.isAvailableAsync()) { await StoreReview.requestReview(); return; } } catch { /* fall through */ } const url = StoreReview.storeUrl(); if (url) Linking.openURL(url).catch(() => undefined); else flash('Thank you! Rating opens once Spread the Gospel is on the App Store'); };
+  const openLegal = (d: 'privacy' | 'terms') => Linking.openURL(d === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined);
   const contact = () => Linking.openURL('mailto:' + SUPPORT.email + '?subject=Spread%20the%20Gospel').catch(() => flash(SUPPORT.email));
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
-  const overlay = sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
-    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} onShare={share} onRate={rate} onContact={contact} /> : <Legal doc={sheet.doc} />}
+  const overlay = sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(null)} onLegal={openLegal} /> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
+    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={share} onRate={rate} onContact={contact} /> : <Legal doc={sheet.doc} />}
   </SheetView> : null;
 
   if (screen !== 'game' || !g) return (<SafeAreaView style={{ flex: 1, backgroundColor: C.parchment }}><StatusBar style="dark" />
     {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} />
-      : <Setup meta={meta} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
+      : <Setup meta={meta} full={full} onLocked={() => setSheet({ k: 'unlock' })} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
     {overlay}</SafeAreaView>);
 
   const avg = E.regionAvgPct(g); const affordable = GIFTS.some((x) => E.canBuy(g, x.id)); const ev = E.eventDef(g);
@@ -143,10 +152,10 @@ function Root() {
     {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} /></SheetView> : null}
     {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T b n={1}>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</SheetView> : null}
     {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
-    {g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
+    {campaignLocked(g, full) && g.status === 'playing' && !sheet ? <Paywall era price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onLegal={openLegal} onClose={() => { saveRun(g); setSaved(g); setScreen('title'); }} /> : g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
     {ev && g.status === 'playing' && !sheet && g.eraNotice === null ? <View style={st.scrim}><View testID="event" style={st.modal}><T s={11} b c={C.gold}>{E.eraBanner(g).toUpperCase() + ' · DECISION'}</T><T s={24} serif b mt={4}>{ev.title}</T><T mt={8} c={C.sub}>{E.eventText(g, ev.body)}</T>
       {(['a', 'b'] as const).map((c) => <Pressable key={c} testID={'choice-' + c} disabled={!E.canAfford(g, c)} onPress={() => choose(c)} style={[st.choice, !E.canAfford(g, c) ? { opacity: 0.45 } : null]}><T b s={17}>{ev[c].label}</T><T s={13} c={C.sub} mt={3}>{ev[c].line + (E.canAfford(g, c) ? '' : ' (not enough Grace)')}</T></Pressable>)}</View></View> : null}
-    {g.status !== 'playing' ? <EndScreen g={g} meta={meta} onShare={share} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
+    {g.status !== 'playing' ? <EndScreen g={g} meta={meta} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onShare={share} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
     {tutorial >= 0 ? <Tutorial step={tutorial} onNext={() => { if (tutorial >= 3) { setTutorial(-1); updateMeta((m) => ({ ...m, tutorialDone: true })); } else setTutorial(tutorial + 1); }} /> : null}
     {overlay}
   </SafeAreaView>);
@@ -214,22 +223,22 @@ function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => voi
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}><Stat label="Missions won" value={String(p.meta.wins)} /><Stat label="Best score" value={String(p.meta.best)} /><Stat label="Saints" value={p.meta.saints.length + '/14'} /></View>
   </ScrollView>;
 }
-function Setup(p: { meta: Meta; setup: { scenario: ScenarioId; difficulty: Difficulty; origin: string }; setSetup: (s: { scenario: ScenarioId; difficulty: Difficulty; origin: string }) => void; onBack: () => void; onStart: (origin: string) => void }) {
-  const us = unlockedScenarios(p.meta); const ud = unlockedDifficulties(p.meta); const sc = SCENARIOS.find((x) => x.id === p.setup.scenario)!; const originOk = (id: string) => !sc.ancientOnly || !!ORIGINS.find((o) => o.id === id)?.ancient; const chosen = originOk(p.setup.origin) ? p.setup.origin : 'jerusalem';
+function Setup(p: { meta: Meta; full: boolean; onLocked: () => void; setup: { scenario: ScenarioId; difficulty: Difficulty; origin: string }; setSetup: (s: { scenario: ScenarioId; difficulty: Difficulty; origin: string }) => void; onBack: () => void; onStart: (origin: string) => void }) {
+  const us = unlockedScenarios(p.meta, p.full); const ud = unlockedDifficulties(p.meta, p.full); const sc = SCENARIOS.find((x) => x.id === p.setup.scenario)!; const originOk = (id: string) => !sc.ancientOnly || !!ORIGINS.find((o) => o.id === id)?.ancient; const chosen = originOk(p.setup.origin) ? p.setup.origin : 'jerusalem';
   return <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 120 }}>
     <Pressable testID="back" onPress={p.onBack}><T c={C.blue} b>{'\u2039 Back'}</T></Pressable>
     <T s={30} serif b c={C.blue} mt={8}>Choose your mission</T>
     <T s={12} b c={C.sub} mt={14}>{'1 \u00b7 MODE'}</T>
-    {SCENARIOS.map((s) => { const ok = us.includes(s.id); return <Card key={s.id} testID={'scn-' + s.id} selected={p.setup.scenario === s.id} onPress={ok ? () => p.setSetup({ ...p.setup, scenario: s.id }) : undefined} style={{ opacity: ok ? 1 : 0.5 }}><T b s={17}>{(ok ? '' : '\u{1F512} ') + s.name}</T><T s={13} c={C.sub} mt={2}>{s.line}</T>{!ok ? <T s={12} b c={C.gold} mt={4}>{'Unlock: ' + s.unlock}</T> : null}</Card>; })}
+    {SCENARIOS.map((s) => { const ok = us.includes(s.id); return <Card key={s.id} testID={'scn-' + s.id} selected={p.setup.scenario === s.id} onPress={ok ? () => p.setSetup({ ...p.setup, scenario: s.id }) : p.onLocked} style={{ opacity: ok ? 1 : 0.5 }}><T b s={17}>{(ok ? '' : '\u{1F512} ') + s.name}</T><T s={13} c={C.sub} mt={2}>{s.line}</T>{!ok ? <T s={12} b c={C.gold} mt={4}>{'Unlock: ' + s.unlock}</T> : null}{s.id === 'campaign' && !p.full ? <T s={12} b c={C.green} mt={4}>Free: AD 33 to 1900. Unlock the Broadcast, Digital and Future eras.</T> : null}</Card>; })}
     <T s={12} b c={C.sub} mt={18}>{'2 \u00b7 WHERE DOES IT BEGIN?'}</T>
     {ORIGINS.filter((o) => originOk(o.id)).map((o) => { const locked = false; return <Card key={o.id} testID={'origin-' + o.id} selected={chosen === o.id} onPress={locked ? undefined : () => p.setSetup({ ...p.setup, origin: o.id })} style={{ opacity: locked ? 0.4 : 1 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b s={17}>{o.city}</T><T s={13} c={C.sub}>{REGION_BY_ID[o.region].name}</T></View><T s={13} c={C.gold} b mt={4}>{o.trait}</T><T s={13} c={C.sub}>{o.traitLine}</T></Card>; })}
     <T s={12} b c={C.sub} mt={18}>{'3 \u00b7 DIFFICULTY'}</T>
-    <View style={{ flexDirection: 'row', gap: 6 }}>{DIFFICULTIES.map((d) => { const ok = ud.includes(d.id); return <Pressable key={d.id} testID={'diff-' + d.id} disabled={!ok} onPress={() => p.setSetup({ ...p.setup, difficulty: d.id })} style={{ flex: 1, marginTop: 8, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: p.setup.difficulty === d.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line, opacity: ok ? 1 : 0.45 }}><Text style={{ fontWeight: '700', color: p.setup.difficulty === d.id ? C.white : C.blue }}>{(ok ? '' : '\u{1F512} ') + d.name}</Text></Pressable>; })}</View>
+    <View style={{ flexDirection: 'row', gap: 6 }}>{DIFFICULTIES.map((d) => { const ok = ud.includes(d.id); return <Pressable key={d.id} testID={'diff-' + d.id} onPress={ok ? () => p.setSetup({ ...p.setup, difficulty: d.id }) : p.onLocked} style={{ flex: 1, marginTop: 8, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: p.setup.difficulty === d.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line, opacity: ok ? 1 : 0.45 }}><Text style={{ fontWeight: '700', color: p.setup.difficulty === d.id ? C.white : C.blue }}>{(ok ? '' : '\u{1F512} ') + d.name}</Text></Pressable>; })}</View>
     <T s={13} c={C.sub} mt={6}>{DIFFICULTIES.find((d) => d.id === p.setup.difficulty)!.line}</T>
   </ScrollView><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: 'rgba(245,240,230,0.96)' }}><Btn testID="begin" label={sc.id === 'campaign' ? 'Begin in AD 33' : 'Begin Mission'} onPress={() => { if (chosen !== p.setup.origin) p.setSetup({ ...p.setup, origin: chosen }); p.onStart(chosen); }} /></View></View>;
 }
-function EndScreen(p: { g: E.GameState; meta: Meta; onShare: () => void; onAgain: () => void; onHome: () => void }) {
+function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () => void; onShare: () => void; onAgain: () => void; onHome: () => void }) {
   const won = p.g.status === 'won';
   return <View style={st.scrim}><ScrollView style={st.sheet} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}><View testID="end-screen">
     <T s={12} b c={C.gold} center>{won ? '\u2726 LEGACY VICTORY \u2726' : 'THE LIGHT GROWS DIM'}</T>
@@ -238,22 +247,48 @@ function EndScreen(p: { g: E.GameState; meta: Meta; onShare: () => void; onAgain
     <Card style={{ alignItems: 'center' }}><T s={12} b c={C.sub}>SAINT PATRON RANK</T><T s={24} serif b c={C.gold} mt={4}>{E.rank(p.g)}</T><T s={13} c={C.sub}>{'Score ' + E.score(p.g) + ' / 100'}</T></Card>
     <View style={{ flexDirection: 'row', gap: 8 }}><Stat label={E.scen(p.g).calendar ? 'Years' : 'Reached'} value={E.scen(p.g).calendar ? String(Math.round((p.g.day / 365) * 10) / 10) : E.yearLabel(E.dateOf(p.g).y)} /><Stat label="Lit" value={E.litCount(p.g) + '/14'} /><Stat label="Faithful" value={pct(E.regionAvgPct(p.g))} /></View>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Stat label="Sparks" value={String(p.g.stats.sparks)} /><Stat label="Gifts" value={p.g.owned.length + '/' + GIFTS.length} /><Stat label="Peak drift" value={String(Math.round(p.g.stats.peakDrift))} /></View>
-    {won && p.g.difficulty !== 'apostle' ? <Card><T b c={C.gold}>New challenge unlocked</T><T s={13} c={C.sub} mt={2}>{p.g.difficulty === 'missionary' ? 'Apostle difficulty and the Age of Renewal are now open.' : 'Try Missionary next to unlock Apostle and the Age of Renewal.'}</T></Card> : null}
+    {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens the Broadcast, Digital and Future eras of The Great Commission, the Age of Renewal and Apostle difficulty.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
-function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; onShare: () => void; onRate: () => void; onContact: () => void }) {
+function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; full: boolean; onUnlock: () => void; onRestore: () => Promise<string>; onShare: () => void; onRate: () => void; onContact: () => void }) {
   const Toggle = (q: { label: string; on: boolean; k: 'sound' | 'haptics' }) => <Pressable testID={'toggle-' + q.k} onPress={() => p.setMeta((m) => ({ ...m, [q.k]: !m[q.k] }))} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 }}><T b>{q.label}</T><View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: q.on ? C.gold : '#D5D0C4', padding: 3, alignItems: q.on ? 'flex-end' : 'flex-start' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white }} /></View></Pressable>;
   return <>
     <Card><Toggle label="Sound" on={p.meta.sound} k="sound" /><Toggle label="Haptics" on={p.meta.haptics} k="haptics" /></Card>
+    <UnlockCard full={p.full} onUnlock={p.onUnlock} onRestore={p.onRestore} />
     <Card><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
     <Card><Btn kind="quiet" small testID="privacy" label="Privacy Policy" onPress={() => p.onLegal('privacy')} /><Btn kind="quiet" small testID="terms" label="Terms of Use" onPress={() => p.onLegal('terms')} /><Btn kind="quiet" small testID="contact" label={'Contact \u00b7 ' + SUPPORT.email} onPress={p.onContact} /></Card>
-    <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel 1.0.0 (3) \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
+    <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel ' + BUILD_LABEL + ' \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
   </>;
 }
 function Legal(p: { doc: 'privacy' | 'terms' }) {
-  const body = p.doc === 'privacy' ? 'Spread the Gospel does not collect, sell or share personal data. Your progress, scores and settings are stored only on your device. There are no accounts, no advertising and no tracking. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. Purchases, if any are offered in future, are governed by the Apple Media Services Terms.';
+  const body = p.doc === 'privacy' ? 'Spread the Gospel does not collect, sell or share personal data. Your progress, scores and settings are stored only on your device. There are no accounts, no advertising and no tracking. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. The optional Full Mission Unlock is a one-time in-app purchase made through the App Store and governed by the Apple Media Services Terms and Conditions. It can be restored free of charge from Settings on any device signed in to the same Apple Account.';
   return <><Card><T>{body}</T></Card><Btn kind="quiet" small label={'Read the full ' + (p.doc === 'privacy' ? 'Privacy Policy' : 'Terms') + ' online'} onPress={() => Linking.openURL(p.doc === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined)} /></>;
+}
+function UnlockCard(p: { full: boolean; onUnlock: () => void; onRestore: () => Promise<string> }) {
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  return <Card testID="settings-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>{p.full ? 'Active. Every era, mission and difficulty is open. Thank you!' : 'One payment opens every era of The Great Commission, the Age of Renewal and Apostle difficulty.'}</T>
+    {!p.full ? <Btn small testID="settings-buy" label="See Full Mission Unlock" onPress={p.onUnlock} /> : null}
+    <Btn kind="quiet" small testID="settings-restore" disabled={busy} label={busy ? 'Restoring\u2026' : 'Restore Purchase'} onPress={async () => { setBusy(true); setMsg(await p.onRestore()); setBusy(false); }} />
+    {msg ? <T s={13} c={C.sub} mt={6} testID="restore-msg">{msg}</T> : null}</Card>;
+}
+/** Full Mission Unlock offer. In a Great Commission run it appears when history reaches 1900 (era 3) and pauses the run; progress is saved. */
+function Paywall(p: { era?: boolean; price: string | null; full: boolean; onBuy: () => Promise<string>; onRestore: () => Promise<string>; onClose: () => void; onLegal: (d: 'privacy' | 'terms') => void }) {
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<string>) => { setBusy(true); try { setMsg(await f()); } finally { setBusy(false); } };
+  const perks = ['Broadcast Era: radio, television and jet flights', 'Digital Era: the web, phones and livestreams', 'Future Horizon: 2030 and beyond', 'Age of Renewal mission (2040)', 'Apostle difficulty'];
+  return <View style={st.scrim}><ScrollView style={{ maxHeight: '96%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}><View testID="paywall" style={[st.modal, { backgroundColor: C.blue }]}>
+    <T s={12} b c={C.amber} center>{p.era ? '\u2726 1900 \u00b7 ERA 3 OF 5 \u2726' : '\u2726 FULL MISSION UNLOCK \u2726'}</T>
+    <T s={30} serif b c={C.white} center mt={4}>{p.era ? 'Carry It to Today' : 'Finish the Mission'}</T>
+    <T s={15} c="#DCE5F2" center mt={8}>{p.era ? 'You have carried the Gospel from AD 33 to 1900. Radio, television, the web and the Future Horizon are next.' : 'Take the Gospel through every era of history, then face the toughest challenges.'}</T>
+    <View style={{ backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 12, marginTop: 14 }}>{perks.map((x) => <T key={x} s={14} c={C.white} mt={4}>{'\u2726 ' + x}</T>)}<T s={13} c={C.amber} b mt={8}>One payment. No subscription. No adverts.</T></View>
+    {p.full ? <Btn testID="paywall-continue" label="Unlocked: carry on" onPress={p.onClose} /> : <Btn testID="paywall-buy" disabled={busy} label={busy ? 'Please wait\u2026' : p.price ? 'Unlock for ' + p.price : 'Unlock Full Mission'} onPress={() => run(p.onBuy)} />}
+    {!p.full ? <Btn kind="quiet" small testID="paywall-restore" disabled={busy} label="Restore Purchase" onPress={() => run(p.onRestore)} /> : null}
+    {msg ? <T s={13} c={C.white} center mt={8} testID="paywall-msg">{msg}</T> : null}
+    {!p.full ? <Pressable testID="paywall-later" onPress={p.onClose} style={{ paddingVertical: 12, marginTop: 4 }}><T s={14} b c="#DCE5F2" center>{p.era ? 'Not now \u00b7 your progress is saved' : 'Not now'}</T></Pressable> : null}
+    {p.era && !p.full ? <T s={12} c="#AFC0D8" center>Quick Modern Run stays free to play.</T> : null}
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 10 }}><Pressable testID="paywall-terms" onPress={() => p.onLegal('terms')} style={{ padding: 6 }}><T s={12} c="#DCE5F2">Terms of Use</T></Pressable><Pressable testID="paywall-privacy" onPress={() => p.onLegal('privacy')} style={{ padding: 6 }}><T s={12} c="#DCE5F2">Privacy Policy</T></Pressable></View>
+  </View></ScrollView></View>;
 }
 function EraCard(p: { g: E.GameState; onGo: () => void }) {
   const era = E.eraOf(p.g); const fresh = GIFTS.filter((x) => ERA_IDX[x.era] === p.g.era);

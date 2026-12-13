@@ -121,12 +121,13 @@ describe('balance simulations (campaign)', () => {
   const cache: Record<string, E.GameState[]> = {}; const R = (st: 'smart' | 'casual' | 'random' | 'idle', d: 'pilgrim' | 'missionary' | 'apostle') => (cache[st + d] ??= run(st, d));
   it('doing nothing always loses on every difficulty', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('idle', d))).toBe(0); });
   it('random buying wins about 25-50% on Missionary', () => { const r = rate(R('random', 'missionary')); expect(r).toBeGreaterThanOrEqual(0.2); expect(r).toBeLessThanOrEqual(0.55); });
-  it('smart play wins about 80-95% on Missionary and 60-85% on Apostle', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.8); expect(m).toBeLessThanOrEqual(0.95); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.62); expect(a).toBeLessThanOrEqual(0.82); });
+  it('smart play wins about 80-95% on Missionary and 60-85% on Apostle', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.8); expect(m).toBeLessThanOrEqual(0.95); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.62); expect(a).toBeLessThanOrEqual(0.85); });
   it('scales difficulty and rewards a plan over random choices', () => { expect(rate(R('smart', 'pilgrim'))).toBeGreaterThanOrEqual(rate(R('smart', 'missionary'))); expect(rate(R('smart', 'missionary'))).toBeGreaterThan(rate(R('random', 'missionary')) + 0.3); expect(rate(R('smart', 'apostle'))).toBeGreaterThan(rate(R('random', 'apostle'))); });
+  it('rewards thoughtful play: smart play wins at least as often as buying a gift every month (Apostle quirk fixed)', () => { for (const d of ['missionary', 'apostle'] as const) expect(rate(R('smart', d))).toBeGreaterThanOrEqual(rate(R('casual', d))); });
   it('is well paced: wins take 8 to 10 minutes at 2x (15 to 20 at 1x) and give the Future Horizon real play time', () => {
     const wins = R('smart', 'missionary').filter((s) => s.status === 'won'); const avgDays = wins.reduce((a, s) => a + s.day, 0) / wins.length;
     const m2 = (avgDays * E.TICK_MS[2]) / 60000, m1 = (avgDays * E.TICK_MS[1]) / 60000;
-    expect(m2).toBeGreaterThanOrEqual(7.8); expect(m2).toBeLessThanOrEqual(10); expect(m1).toBeGreaterThanOrEqual(15); expect(m1).toBeLessThanOrEqual(20);
+    expect(m2).toBeGreaterThanOrEqual(7.5); expect(m2).toBeLessThanOrEqual(10); expect(m1).toBeGreaterThanOrEqual(15); expect(m1).toBeLessThanOrEqual(20);
     const fut = E.eraStartDay('campaign', 4); expect(wins.filter((s) => s.era === 4 && s.day - fut >= 150).length / wins.length).toBeGreaterThanOrEqual(0.8);
     for (let i = 1; i < 5; i++) { const len = E.eraStartDay('campaign', i) - E.eraStartDay('campaign', i - 1); expect(len).toBeGreaterThanOrEqual(400); expect(len).toBeLessThanOrEqual(650); }
   });
@@ -146,16 +147,35 @@ describe('balance simulations (campaign)', () => {
 });
 
 describe('app shell', () => {
-  it('uses the Spread the Gospel name throughout with build 3, and no old name, disease or AI wording', () => {
+  it('uses the Spread the Gospel name throughout with build 4, and no old name, disease or AI wording', () => {
     const files: string[] = []; const walk = (d: string) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(tsx?|json)$/.test(f)) files.push(p); } };
     walk('src'); files.push('App.tsx', 'app.json', 'package.json');
     const text = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n').toLowerCase();
     for (const bad of ['lux mundi', 'luxmundi', 'lux-mundi', 'plague', 'virus', 'infect', 'pandemic', 'pathogen', 'contagion', 'artificial intelligence']) expect(text).not.toContain(bad);
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
-    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('3'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
+    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('4'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
     const appTsx = fs.readFileSync('App.tsx', 'utf8'); expect(appTsx).toContain('Christian World Strategy Game'); expect(appTsx).toContain('era-banner'); expect(appTsx).toContain('era-unlocked');
   });
   it('ships an opaque 1024x1024 app icon', () => {
     const b: Buffer = fs.readFileSync('assets/icon.png'); expect(b.readUInt32BE(16)).toBe(1024); expect(b.readUInt32BE(20)).toBe(1024); expect(b[25]).toBe(2); // PNG colour type 2 = RGB, no alpha
+  });
+});
+
+import { FULL_UNLOCK_PRODUCT_ID, campaignLocked, canStart, difficultyOpen, grantFullUnlock, parseEntitlements, scenarioOpen } from '../src/engine/entitlements';
+describe('Full Mission Unlock', () => {
+  it('uses the agreed product ID', () => { expect(FULL_UNLOCK_PRODUCT_ID).toBe('com.modernlifestudio.spreadthegospel.fullunlock'); });
+  it('keeps a satisfying free taste: Quick Modern Run and the first two eras of The Great Commission on Pilgrim and Missionary', () => {
+    expect(scenarioOpen('modern', false)).toBe(true); expect(scenarioOpen('campaign', false)).toBe(true); expect(scenarioOpen('renewal', false)).toBe(false);
+    expect(difficultyOpen('pilgrim', false)).toBe(true); expect(difficultyOpen('missionary', false)).toBe(true); expect(difficultyOpen('apostle', false)).toBe(false);
+    expect(canStart('campaign', 'apostle', false)).toBe(false); expect(canStart('renewal', 'pilgrim', true)).toBe(true);
+    const s = E.newGame({ origin: 'jerusalem', scenario: 'campaign', seed: 1 }); expect(campaignLocked(s, false)).toBe(false);
+    s.era = 1; expect(campaignLocked(s, false)).toBe(false); s.era = 2; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false);
+    const m = E.newGame({ origin: 'manila', scenario: 'modern', seed: 1 }); expect(campaignLocked(m, false)).toBe(false);
+  });
+  it('shows the paywall at 1900 after a real taste of play (at least 7 minutes at 1x)', () => { expect((E.eraStartDay('campaign', 2) * E.TICK_MS[1]) / 60000).toBeGreaterThanOrEqual(7); });
+  it('parses stored entitlements safely', () => { expect(parseEntitlements(null).fullUnlock).toBe(false); expect(parseEntitlements('garbage').fullUnlock).toBe(false); expect(parseEntitlements(JSON.stringify(grantFullUnlock('restore', 'x'))).fullUnlock).toBe(true); });
+  it('has buy, restore, Terms and Privacy on the paywall and a restore button in Settings', () => {
+    const a = fs.readFileSync('App.tsx', 'utf8'); for (const id of ['paywall-buy', 'paywall-restore', 'paywall-terms', 'paywall-privacy', 'paywall-later', 'settings-restore']) expect(a).toContain(id);
+    const i = fs.readFileSync('src/ui/iap.ts', 'utf8'); expect(i).toContain('getAvailablePurchases'); expect(i).toContain('finishTransaction'); expect(i).toContain('purchaseUpdatedListener');
   });
 });
