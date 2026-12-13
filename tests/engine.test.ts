@@ -1,77 +1,148 @@
 import { describe, expect, it } from 'vitest';
 import * as E from '../src/engine/game';
 import { autoplay } from '../src/engine/autoplay';
-import { EVENTS, FEASTS, GIFTS, ORIGINS, REGIONS, SCENARIOS } from '../src/content/data';
+import { ERAS, EVENTS, FEASTS, GIFTS, MISSIONS, ORIGINS, REGIONS, SCENARIOS } from '../src/content/data';
 import { REGION_DOTS } from '../src/content/mapdots';
+const fs = require('fs'), path = require('path');
+const ANCIENT = ORIGINS.filter((o) => o.ancient);
 
 describe('content', () => {
-  it('has 14 regions, each with map dots, neighbours that exist and are mutual', () => {
+  it('has 14 regions, each with map dots and mutual neighbours', () => {
     expect(REGIONS).toHaveLength(14);
     for (const r of REGIONS) { expect((REGION_DOTS[r.id] ?? []).length / 2).toBeGreaterThanOrEqual(5); for (const n of r.neighbours) expect(REGIONS.find((x) => x.id === n)!.neighbours).toContain(r.id); }
   });
-  it('has three trees with the briefed gifts and valid prerequisites', () => {
-    expect(GIFTS.filter((g) => g.tree === 'outreach')).toHaveLength(9); expect(GIFTS.filter((g) => g.tree === 'mercy')).toHaveLength(8); expect(GIFTS.filter((g) => g.tree === 'steadfast')).toHaveLength(7);
-    for (const g of GIFTS) for (const r of g.requires) { const p = GIFTS.find((x) => x.id === r)!; expect(p).toBeTruthy(); expect(p.tree).toBe(g.tree); }
+  it('has five eras in order from AD 33 to the future', () => {
+    expect(ERAS.map((e) => e.id)).toEqual(['early', 'christendom', 'broadcast', 'digital', 'future']);
+    for (let i = 1; i < ERAS.length; i++) expect(ERAS[i].startYear).toBeGreaterThan(ERAS[i - 1].startYear);
+    expect(ERAS[0].startYear).toBe(33); expect(ERAS[4].startYear).toBe(2030);
   });
-  it('uses British English and avoids disease metaphors in player-facing copy', () => {
-    const text = JSON.stringify({ GIFTS, EVENTS, FEASTS, ORIGINS, SCENARIOS }).toLowerCase();
-    for (const bad of ['virus', 'infect', 'plague', 'disease', 'cure', 'evangelization', 'color', 'center ', ' ai ']) expect(text).not.toContain(bad);
+  it('has 42 era-gated gifts: Outreach 16, Mercy 14, Steadfast 12, with valid prerequisites', () => {
+    expect(GIFTS.length).toBeGreaterThanOrEqual(42);
+    expect(GIFTS.filter((g) => g.tree === 'outreach')).toHaveLength(16); expect(GIFTS.filter((g) => g.tree === 'mercy')).toHaveLength(14); expect(GIFTS.filter((g) => g.tree === 'steadfast')).toHaveLength(12);
+    expect(new Set(GIFTS.map((g) => g.id)).size).toBe(GIFTS.length);
+    const idx = Object.fromEntries(ERAS.map((e, i) => [e.id, i]));
+    for (const g of GIFTS) for (const r of g.requires) { const p = GIFTS.find((x) => x.id === r)!; expect(p).toBeTruthy(); expect(p.tree).toBe(g.tree); expect(idx[p.era]).toBeLessThanOrEqual(idx[g.era]); }
+    for (const e of ERAS) expect(GIFTS.filter((g) => g.era === e.id).length).toBeGreaterThanOrEqual(6);
+    for (const name of ['Printing Press', 'Catholic Radio', 'Television Broadcasts', 'Internet & Web Evangelisation', 'Mobile Prayer Apps', 'Global Satellite Mesh', 'Holographic Sanctuaries', 'Neural Prayer Links', 'Solar Parish Microgrids', 'Catacombs', 'Desert Monastics']) expect(GIFTS.map((g) => g.name)).toContain(name);
+  });
+  it('has 45+ unique events covering every era, with honest effect lines', () => {
+    expect(EVENTS.length).toBeGreaterThanOrEqual(45); expect(new Set(EVENTS.map((e) => e.id)).size).toBe(EVENTS.length);
+    for (const era of ERAS) expect(EVENTS.filter((e) => e.eras.includes(era.id)).length).toBeGreaterThanOrEqual(10);
+    for (const e of EVENTS) { expect(e.a.line.length).toBeGreaterThan(3); expect(e.b.line.length).toBeGreaterThan(3); if (e.year) expect(e.eras).toContain(ERAS[E.eraIndexForYear(e.year)].id); if (e.a.fx.grace) expect(e.a.line).toContain('Grace'); }
+    for (const id of ['nicaea', 'patrick', 'gutenberg', 'vaticanradio', 'tvmass', 'smartphone', 'orbital']) expect(EVENTS.find((e) => e.id === id)).toBeTruthy();
+  });
+  it('uses British English, no disease metaphors and no AI wording in player-facing copy', () => {
+    const text = JSON.stringify({ GIFTS, EVENTS, FEASTS, ORIGINS, SCENARIOS, ERAS, MISSIONS }).toLowerCase();
+    for (const bad of ['virus', 'infect', 'plague', 'disease', 'cure', 'evangelization', 'color', 'center ', ' ai ', 'artificial intelligence', 'pandemic']) expect(text).not.toContain(bad);
+  });
+});
+
+describe('eras and time', () => {
+  it('the Great Commission starts in AD 33 in the Early Church and walks through all five eras in order', () => {
+    const s = E.newGame({ origin: 'jerusalem', seed: 11 }); expect(s.scenario).toBe('campaign'); expect(E.dateLabel(s)).toBe('AD 33'); expect(E.eraOf(s).id).toBe('early'); expect(E.eraBanner(s)).toBe('AD 33 \u00b7 Early Church');
+    const seen: number[] = [0]; let guard = 0;
+    while (s.era < 4 && guard++ < 5000) { if (s.pending) E.resolveEvent(s, 'b'); if (s.eraNotice !== null) { seen.push(s.eraNotice); expect(E.eraOf(s).n).toBe(s.eraNotice + 1); E.dismissEra(s); } E.tick(s); s.drift = 0; }
+    if (s.eraNotice !== null) seen.push(s.eraNotice);
+    expect(seen).toEqual([0, 1, 2, 3, 4]); expect(E.dateOf(s).y).toBeGreaterThanOrEqual(2030);
+  });
+  it('pauses for the Era Unlocked card and grants an era bonus', () => {
+    const s = E.newGame({ origin: 'rome', seed: 4 }); const start = E.eraStartDay('campaign', 1); expect(start).toBeGreaterThan(300);
+    while (s.eraNotice === null) { if (s.pending) E.resolveEvent(s, 'b'); E.tick(s); s.drift = 0; }
+    const d = s.day; E.tick(s); expect(s.day).toBe(d); expect(E.eraOf(s).id).toBe('christendom'); E.dismissEra(s); E.tick(s); expect(s.day).toBe(d + 1);
+  });
+  it('gates gifts by era: radio is locked in the Early Church, roads are open', () => {
+    const s = E.newGame({ origin: 'jerusalem', seed: 2 }); s.grace = 999;
+    expect(E.giftAvailable(s, 'roads')).toBe(true); expect(E.giftEraOpen(s, 'radio')).toBe(false); expect(E.buy(s, 'radio')).toBe(false);
+    s.era = 2; expect(E.buy(s, 'roads')).toBe(true); expect(E.buy(s, 'letters')).toBe(true); expect(E.buy(s, 'printing')).toBe(true); expect(E.buy(s, 'radio')).toBe(true);
+  });
+  it('keeps the Americas and Oceania out of reach by sea until Ocean Missions', () => {
+    const s = E.newGame({ origin: 'ireland', scenario: 'campaign', seed: 3 }); expect(s.origin).toBe('jerusalem');
+    expect(E.canPlant(s, 'northAmerica')).toBe(false); s.era = 1; s.grace = 999; E.buy(s, 'roads'); E.buy(s, 'ocean'); expect(E.mods(s).oceanic).toBe(1);
+  });
+  it('quick modern run starts in 2027 in the Digital Era on a real calendar', () => {
+    const s = E.newGame({ origin: 'manila', scenario: 'modern', seed: 7 }); expect(E.eraOf(s).id).toBe('digital'); expect(E.dateLabel(s)).toContain('2027'); expect(E.giftEraOpen(s, 'printing')).toBe(true); expect(E.giftEraOpen(s, 'satellite')).toBe(false);
+  });
+  it('fires historic events when their year arrives', () => {
+    const s = E.newGame({ origin: 'jerusalem', seed: 21 }); const seen: string[] = [];
+    for (let i = 0; i < 1500; i++) { if (s.pending) { seen.push(s.pending.id); E.resolveEvent(s, E.canAfford(s, 'a') ? 'a' : 'b'); } if (s.eraNotice !== null) E.dismissEra(s); E.tick(s); s.drift = 0; }
+    const historic = seen.filter((id) => EVENTS.find((e) => e.id === id)!.year); expect(historic.length).toBeGreaterThanOrEqual(6); expect(seen.length).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe('regional missions', () => {
+  it('plants a mission in a neighbouring region, boosts and shields, with rising costs', () => {
+    const s = E.newGame({ origin: 'jerusalem', seed: 5 }); s.grace = 200; s.regions.mena.f = 0.2;
+    const c0 = E.missionCost(s, 'plant'); expect(E.canMission(s, 'plant', 'westernEurope')).toBe(true); expect(E.canMission(s, 'plant', 'oceania')).toBe(false);
+    expect(E.runMission(s, 'plant', 'westernEurope')).toBe(true); expect(s.regions.westernEurope.reached).toBe(true); expect(s.grace).toBe(200 - c0);
+    expect(E.runMission(s, 'boost', 'mena')).toBe(true); expect(s.regions.mena.boostUntil).toBe(s.day + MISSIONS.boost.days); expect(E.canMission(s, 'boost', 'mena')).toBe(false);
+    s.regions.mena.persecution = 80; expect(E.runMission(s, 'shield', 'mena')).toBe(true); expect(s.regions.mena.persecution).toBe(0); expect(s.regions.mena.shieldUntil).toBeGreaterThan(s.day);
+    for (let i = 0; i < 6; i++) E.runMission(s, 'plant', REGIONS.find((r) => E.canMission(s, 'plant', r.id))?.id ?? 'mena');
+    expect(E.missionCost(s, 'plant')).toBeGreaterThan(c0);
+  });
+  it('a boosted region grows faster than an unboosted twin', () => {
+    const a = E.newGame({ origin: 'jerusalem', seed: 9 }); a.regions.mena.shieldUntil = 99999; const b = JSON.parse(JSON.stringify(a)) as E.GameState; a.grace = 50; E.runMission(a, 'boost', 'mena');
+    for (let i = 0; i < 60; i++) { for (const s of [a, b]) { s.pending = null; s.nextEvent = 9999; E.tick(s); } }
+    const f0 = 0.02; expect(a.regions.mena.f - f0).toBeGreaterThan((b.regions.mena.f - f0) * 1.5);
   });
 });
 
 describe('engine', () => {
   it('starts with only the origin reached and is deterministic per seed', () => {
-    const a = E.newGame({ origin: 'manila', seed: 7 }); expect(REGIONS.filter((r) => a.regions[r.id].reached).map((r) => r.id)).toEqual(['southeastAsia']);
-    const b = E.newGame({ origin: 'manila', seed: 7 }); for (let i = 0; i < 400; i++) { E.tick(a); E.tick(b); if (a.pending) E.resolveEvent(a, 'b'); if (b.pending) E.resolveEvent(b, 'b'); }
+    const a = E.newGame({ origin: 'manila', scenario: 'modern', seed: 7 }); expect(REGIONS.filter((r) => a.regions[r.id].reached).map((r) => r.id)).toEqual(['southeastAsia']);
+    const b = E.newGame({ origin: 'manila', scenario: 'modern', seed: 7 }); for (let i = 0; i < 400; i++) { E.tick(a); E.tick(b); for (const s of [a, b]) { if (s.pending) E.resolveEvent(s, 'b'); if (s.eraNotice !== null) E.dismissEra(s); } }
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
   it('enforces prerequisites, cost and rising prices', () => {
     const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 100;
-    expect(E.buy(s, 'parish')).toBe(false); expect(E.buy(s, 'street')).toBe(true); const before = E.giftCost(s, 'parish'); expect(E.buy(s, 'parish')).toBe(true);
-    expect(E.giftCost(s, 'pilgrimage')).toBeGreaterThan(GIFTS.find((g) => g.id === 'pilgrimage')!.cost); expect(before).toBeGreaterThan(8 - 1); s.grace = 0; expect(E.canBuy(s, 'pilgrimage')).toBe(false);
+    expect(E.buy(s, 'letters')).toBe(false); expect(E.buy(s, 'roads')).toBe(true); expect(E.buy(s, 'letters')).toBe(true);
+    expect(E.giftCost(s, 'housechurch')).toBeGreaterThan(GIFTS.find((g) => g.id === 'housechurch')!.cost); s.grace = 0; expect(E.canBuy(s, 'housechurch')).toBe(false);
   });
   it('collects sparks for Grace, pauses for events and resolves them', () => {
     const s = E.newGame({ origin: 'rome', seed: 3 }); let collected = 0; let sawEvent = false;
-    for (let i = 0; i < 400 && s.status === 'playing'; i++) { E.tick(s); for (const k of [...s.sparks]) collected += E.collectSpark(s, k.id); if (s.pending) { sawEvent = true; const d = s.day; E.tick(s); expect(s.day).toBe(d); expect(E.resolveEvent(s, E.canAfford(s, 'a') ? 'a' : 'b')).toBe(true); } }
+    for (let i = 0; i < 500 && s.status === 'playing'; i++) { if (s.eraNotice !== null) E.dismissEra(s); E.tick(s); for (const k of [...s.sparks]) collected += E.collectSpark(s, k.id); if (s.pending) { sawEvent = true; const d = s.day; E.tick(s); expect(s.day).toBe(d); expect(E.resolveEvent(s, E.canAfford(s, 'a') ? 'a' : 'b')).toBe(true); } }
     expect(collected).toBeGreaterThan(0); expect(sawEvent).toBe(true); expect(s.stats.events).toBeGreaterThan(0);
   });
-  it('blocks modern gifts in the Apostolic Age and forces the Jerusalem origin', () => {
-    const s = E.newGame({ origin: 'rome', scenario: 'apostolic', seed: 2 }); expect(s.origin).toBe('jerusalem'); expect(E.giftAvailable(s, 'radio')).toBe(false); expect(E.dateLabel(s)).toContain('AD 33');
-  });
-  it('celebrates feasts on their dates, including Easter', () => {
-    const s = E.newGame({ origin: 'rome', seed: 5 }); for (let i = 0; i < 366; i++) { E.tick(s); if (s.pending) E.resolveEvent(s, 'b'); }
-    const t = s.ticker.map((x) => x.text).join('|'); expect(s.stats.feasts).toBeGreaterThanOrEqual(15);
-    expect(JSON.stringify(s.ticker)).toBeTruthy(); expect(s.stats.feasts).toBeLessThan(40); expect(t.length).toBeGreaterThan(0);
+  it('celebrates feasts: on calendar dates in the modern run and on a steady rhythm in the campaign', () => {
+    const m = E.newGame({ origin: 'rome', scenario: 'modern', seed: 5 }); for (let i = 0; i < 366; i++) { E.tick(m); if (m.pending) E.resolveEvent(m, 'b'); if (m.eraNotice !== null) E.dismissEra(m); }
+    expect(m.stats.feasts).toBeGreaterThanOrEqual(15); expect(m.stats.feasts).toBeLessThan(40);
+    const c = E.newGame({ origin: 'rome', seed: 5 }); for (let i = 0; i < 300; i++) { E.tick(c); if (c.pending) E.resolveEvent(c, 'b'); if (c.eraNotice !== null) E.dismissEra(c); } expect(c.stats.feasts).toBe(20);
+    expect(c.ticker.some((t) => t.text.includes('Guadalupe'))).toBe(false);
   });
   it('survives a save round trip', () => {
-    const s = E.newGame({ origin: 'ireland', seed: 9 }); for (let i = 0; i < 200; i++) E.tick(s);
-    const c = JSON.parse(JSON.stringify(s)) as E.GameState; E.tick(c); expect(c.day).toBeGreaterThanOrEqual(s.day);
+    const s = E.newGame({ origin: 'rome', seed: 9 }); for (let i = 0; i < 200; i++) E.tick(s);
+    const c = JSON.parse(JSON.stringify(s)) as E.GameState; E.tick(c); expect(c.v).toBe(2); expect(c.day).toBeGreaterThanOrEqual(s.day);
   });
 });
 
-describe('balance simulations', () => {
-  const seeds = Array.from({ length: 12 }, (_, i) => 500 + i * 17);
-  const run = (strategy: 'smart' | 'casual' | 'random' | 'idle', difficulty: 'pilgrim' | 'missionary' | 'apostle', scenario: 'modern' | 'apostolic' | 'renewal' = 'modern') => seeds.map((seed, i) => autoplay({ strategy, seed, difficulty, scenario, origin: ORIGINS[i % ORIGINS.length].id }));
+describe('balance simulations (campaign)', () => {
+  const N = 40; const seeds = Array.from({ length: N }, (_, i) => 1000 + i * 31);
+  const run = (strategy: 'smart' | 'casual' | 'random' | 'idle', difficulty: 'pilgrim' | 'missionary' | 'apostle', scenario: 'campaign' | 'modern' | 'renewal' = 'campaign') => seeds.map((seed, i) => autoplay({ strategy, seed, difficulty, scenario, origin: (scenario === 'campaign' ? ANCIENT : ORIGINS)[i % (scenario === 'campaign' ? ANCIENT.length : ORIGINS.length)].id }));
   const rate = (xs: E.GameState[]) => xs.filter((s) => s.status === 'won').length / xs.length;
-  it('is winnable: a thoughtful player wins Missionary nearly every time', () => { expect(rate(run('smart', 'missionary'))).toBeGreaterThanOrEqual(0.9); });
-  it('is loseable: a player who does nothing always loses', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(run('idle', d))).toBe(0); });
-  it('rewards choices: random buying wins less often than a plan on Missionary/Apostle', () => { expect(rate(run('random', 'apostle'))).toBeLessThan(rate(run('smart', 'apostle')) + 0.001); expect(rate(run('random', 'missionary'))).toBeLessThanOrEqual(rate(run('smart', 'missionary'))); });
-  it('scales difficulty: Pilgrim is at least as easy as Apostle', () => { expect(rate(run('smart', 'pilgrim'))).toBeGreaterThanOrEqual(rate(run('smart', 'apostle'))); expect(rate(run('casual', 'pilgrim'))).toBeGreaterThanOrEqual(0.9); });
-  it('is well paced: wins take 4 to 9 minutes at 2x speed', () => {
-    const wins = run('smart', 'missionary').filter((s) => s.status === 'won'); const mins = wins.map((s) => (s.day * E.TICK_MS[2]) / 60000);
-    const avg = mins.reduce((a, b) => a + b, 0) / mins.length; expect(avg).toBeGreaterThan(3.5); expect(avg).toBeLessThan(9);
+  const cache: Record<string, E.GameState[]> = {}; const R = (st: 'smart' | 'casual' | 'random' | 'idle', d: 'pilgrim' | 'missionary' | 'apostle') => (cache[st + d] ??= run(st, d));
+  it('doing nothing always loses on every difficulty', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('idle', d))).toBe(0); });
+  it('random buying wins about 25-50% on Missionary', () => { const r = rate(R('random', 'missionary')); expect(r).toBeGreaterThanOrEqual(0.2); expect(r).toBeLessThanOrEqual(0.55); });
+  it('smart play wins about 80-95% on Missionary and 60-85% on Apostle', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.8); expect(m).toBeLessThanOrEqual(0.98); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.6); expect(a).toBeLessThanOrEqual(0.85); });
+  it('scales difficulty and rewards a plan over random choices', () => { expect(rate(R('smart', 'pilgrim'))).toBeGreaterThanOrEqual(rate(R('smart', 'missionary'))); expect(rate(R('smart', 'missionary'))).toBeGreaterThan(rate(R('random', 'missionary')) + 0.3); expect(rate(R('smart', 'apostle'))).toBeGreaterThan(rate(R('random', 'apostle'))); });
+  it('is well paced: wins take 5 to 9 minutes at 2x and end in the Digital Era or later', () => {
+    const wins = R('smart', 'missionary').filter((s) => s.status === 'won'); const mins = wins.map((s) => (s.day * E.TICK_MS[2]) / 60000); const avg = mins.reduce((a, b) => a + b, 0) / mins.length;
+    expect(avg).toBeGreaterThanOrEqual(5); expect(avg).toBeLessThan(9); expect(wins.filter((s) => s.era >= 3).length / wins.length).toBeGreaterThanOrEqual(0.8);
   });
-  it('keeps the unlockable eras winnable but challenging', () => { expect(rate(run('smart', 'missionary', 'apostolic'))).toBeGreaterThanOrEqual(0.7); const r = rate(run('smart', 'pilgrim', 'renewal')); expect(r).toBeGreaterThanOrEqual(0.7); expect(rate(run('idle', 'pilgrim', 'renewal'))).toBe(0); });
-  it('produces a sensible rank and share text', () => { const s = run('smart', 'missionary')[0]; expect(E.score(s)).toBeGreaterThan(0); expect(E.rank(s).length).toBeGreaterThan(3); expect(E.shareText(s)).toContain('Spread the Gospel'); });
-  it('uses the Spread the Gospel name throughout, with no old name or disease wording', () => {
-    const fs = require('fs'), path = require('path');
+  it('uses regions missions and meets many events in a run', () => { const xs = R('smart', 'missionary'); expect(xs.reduce((a, s) => a + s.stats.missions, 0) / xs.length).toBeGreaterThan(5); expect(xs.reduce((a, s) => a + s.stats.events, 0) / xs.length).toBeGreaterThan(15); });
+  it('keeps the bonus modes winnable but challenging', () => { expect(rate(run('smart', 'missionary', 'modern'))).toBeGreaterThanOrEqual(0.8); expect(rate(run('idle', 'missionary', 'modern'))).toBe(0); expect(rate(run('smart', 'pilgrim', 'renewal'))).toBeGreaterThanOrEqual(0.8); expect(rate(run('idle', 'pilgrim', 'renewal'))).toBe(0); });
+  it('produces a sensible rank and share text', () => { const s = R('smart', 'missionary').find((x) => x.status === 'won')!; expect(E.score(s)).toBeGreaterThan(40); expect(E.rank(s).length).toBeGreaterThan(3); expect(E.shareText(s)).toContain('AD 33'); });
+});
+
+describe('app shell', () => {
+  it('uses the Spread the Gospel name throughout with build 2, and no old name, disease or AI wording', () => {
     const files: string[] = []; const walk = (d: string) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(tsx?|json)$/.test(f)) files.push(p); } };
     walk('src'); files.push('App.tsx', 'app.json', 'package.json');
     const text = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n').toLowerCase();
-    expect(text).not.toContain('lux mundi'); expect(text).not.toContain('luxmundi'); expect(text).not.toContain('lux-mundi');
-    for (const bad of ['plague', 'virus', 'infect', 'pandemic', 'pathogen', 'contagion']) expect(text).not.toContain(bad);
+    for (const bad of ['lux mundi', 'luxmundi', 'lux-mundi', 'plague', 'virus', 'infect', 'pandemic', 'pathogen', 'contagion', 'artificial intelligence']) expect(text).not.toContain(bad);
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
-    expect(app.name).toBe('Spread the Gospel'); expect(app.slug).toBe('spread-the-gospel'); expect(app.scheme).toBe('spreadthegospel'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
-    expect(fs.readFileSync('App.tsx', 'utf8')).toContain('Christian World Strategy Game');
+    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('2'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
+    const appTsx = fs.readFileSync('App.tsx', 'utf8'); expect(appTsx).toContain('Christian World Strategy Game'); expect(appTsx).toContain('era-banner'); expect(appTsx).toContain('era-unlocked');
+  });
+  it('ships an opaque 1024x1024 app icon', () => {
+    const b: Buffer = fs.readFileSync('assets/icon.png'); expect(b.readUInt32BE(16)).toBe(1024); expect(b.readUInt32BE(20)).toBe(1024); expect(b[25]).toBe(2); // PNG colour type 2 = RGB, no alpha
   });
 });

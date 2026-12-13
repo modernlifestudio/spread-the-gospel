@@ -1,68 +1,100 @@
-/** Spread the Gospel content: regions, gifts (upgrades), origins, scenarios, feasts and events. British English. */
+/** Spread the Gospel content: regions, eras, gifts (upgrades), origins, scenarios, feasts and missions. Events live in events.ts. British English. */
 export type TreeId = 'outreach' | 'mercy' | 'steadfast';
 export type RegionId = 'westernEurope' | 'britishIsles' | 'northernEurope' | 'easternEurope' | 'northAmerica' | 'centralAmerica' | 'southAmerica' | 'subSaharanAfrica' | 'mena' | 'southAsia' | 'eastAsia' | 'southeastAsia' | 'oceania' | 'northAsia';
-export interface RegionDef { id: RegionId; name: string; short: string; pop: number; secular: number; wealth: number; hostility: number; sea: boolean; air: boolean; neighbours: RegionId[]; patron: string; }
+export interface RegionDef { id: RegionId; newWorld?: boolean; name: string; short: string; pop: number; secular: number; wealth: number; hostility: number; sea: boolean; air: boolean; neighbours: RegionId[]; patron: string; }
 export const REGIONS: RegionDef[] = [
   { id: 'westernEurope', name: 'Western Europe', short: 'W. Europe', pop: 300, secular: 0.68, wealth: 0.85, hostility: 0.05, sea: true, air: true, neighbours: ['britishIsles', 'northernEurope', 'easternEurope', 'mena'], patron: 'St Benedict of Nursia' },
   { id: 'britishIsles', name: 'British Isles', short: 'Brit. Isles', pop: 72, secular: 0.72, wealth: 0.85, hostility: 0.05, sea: true, air: true, neighbours: ['westernEurope', 'northernEurope'], patron: 'St Patrick' },
   { id: 'northernEurope', name: 'Northern Europe', short: 'N. Europe', pop: 35, secular: 0.85, wealth: 0.9, hostility: 0.03, sea: true, air: true, neighbours: ['westernEurope', 'britishIsles', 'easternEurope'], patron: 'St Bridget of Sweden' },
   { id: 'easternEurope', name: 'Eastern Europe', short: 'E. Europe', pop: 290, secular: 0.5, wealth: 0.55, hostility: 0.15, sea: true, air: true, neighbours: ['westernEurope', 'northernEurope', 'northAsia', 'mena'], patron: 'Sts Cyril and Methodius' },
-  { id: 'northAmerica', name: 'North America', short: 'N. America', pop: 375, secular: 0.55, wealth: 0.9, hostility: 0.05, sea: true, air: true, neighbours: ['centralAmerica'], patron: 'St Kateri Tekakwitha' },
-  { id: 'centralAmerica', name: 'Central America & Caribbean', short: 'C. America', pop: 215, secular: 0.3, wealth: 0.45, hostility: 0.2, sea: true, air: true, neighbours: ['northAmerica', 'southAmerica'], patron: 'St Juan Diego' },
-  { id: 'southAmerica', name: 'South America', short: 'S. America', pop: 440, secular: 0.3, wealth: 0.45, hostility: 0.15, sea: true, air: true, neighbours: ['centralAmerica'], patron: 'St Rose of Lima' },
+  { id: 'northAmerica', newWorld: true, name: 'North America', short: 'N. America', pop: 375, secular: 0.55, wealth: 0.9, hostility: 0.05, sea: true, air: true, neighbours: ['centralAmerica'], patron: 'St Kateri Tekakwitha' },
+  { id: 'centralAmerica', newWorld: true, name: 'Central America & Caribbean', short: 'C. America', pop: 215, secular: 0.3, wealth: 0.45, hostility: 0.2, sea: true, air: true, neighbours: ['northAmerica', 'southAmerica'], patron: 'St Juan Diego' },
+  { id: 'southAmerica', newWorld: true, name: 'South America', short: 'S. America', pop: 440, secular: 0.3, wealth: 0.45, hostility: 0.15, sea: true, air: true, neighbours: ['centralAmerica'], patron: 'St Rose of Lima' },
   { id: 'subSaharanAfrica', name: 'Sub-Saharan Africa', short: 'Africa', pop: 1200, secular: 0.15, wealth: 0.15, hostility: 0.35, sea: true, air: true, neighbours: ['mena'], patron: 'St Josephine Bakhita' },
   { id: 'mena', name: 'Middle East & North Africa', short: 'Middle East', pop: 600, secular: 0.35, wealth: 0.45, hostility: 0.75, sea: true, air: true, neighbours: ['westernEurope', 'easternEurope', 'subSaharanAfrica', 'southAsia', 'northAsia'], patron: 'St Charbel Makhlouf' },
   { id: 'southAsia', name: 'South Asia', short: 'S. Asia', pop: 2000, secular: 0.3, wealth: 0.25, hostility: 0.6, sea: true, air: true, neighbours: ['mena', 'northAsia', 'eastAsia', 'southeastAsia'], patron: 'St Thomas the Apostle' },
   { id: 'eastAsia', name: 'East Asia', short: 'E. Asia', pop: 1650, secular: 0.75, wealth: 0.6, hostility: 0.7, sea: true, air: true, neighbours: ['northAsia', 'southAsia', 'southeastAsia'], patron: 'St Andrew Kim Taegon' },
   { id: 'southeastAsia', name: 'Southeast Asia', short: 'SE Asia', pop: 690, secular: 0.3, wealth: 0.35, hostility: 0.35, sea: true, air: true, neighbours: ['southAsia', 'eastAsia', 'oceania'], patron: 'St Lorenzo Ruiz' },
-  { id: 'oceania', name: 'Oceania', short: 'Oceania', pop: 45, secular: 0.55, wealth: 0.8, hostility: 0.05, sea: true, air: true, neighbours: ['southeastAsia'], patron: 'St Mary MacKillop' },
+  { id: 'oceania', newWorld: true, name: 'Oceania', short: 'Oceania', pop: 45, secular: 0.55, wealth: 0.8, hostility: 0.05, sea: true, air: true, neighbours: ['southeastAsia'], patron: 'St Mary MacKillop' },
   { id: 'northAsia', name: 'Central & North Asia', short: 'N. Asia', pop: 220, secular: 0.55, wealth: 0.45, hostility: 0.45, sea: false, air: true, neighbours: ['easternEurope', 'mena', 'southAsia', 'eastAsia'], patron: 'St Andrew the Apostle' },
 ];
 export const REGION_BY_ID = Object.fromEntries(REGIONS.map((r) => [r.id, r])) as Record<RegionId, RegionDef>;
 
-export interface Mods { spread: number; land: number; sea: number; air: number; digital: number; poor: number; rich: number; secRes: number; persRes: number; driftSlow: number; keep: number; sparkRate: number; sparkValue: number; graceIncome: number; }
-export const BASE_MODS: Mods = { spread: 1, land: 0.004, sea: 0.0012, air: 0, digital: 0, poor: 0, rich: 0, secRes: 0, persRes: 0, driftSlow: 0, keep: 0, sparkRate: 0, sparkValue: 0, graceIncome: 0 };
-export interface GiftDef { id: string; tree: TreeId; name: string; cost: number; requires: string[]; line: string; mods: Partial<Mods>; driftNow?: number; modernOnly?: boolean; }
+export type EraId = 'early' | 'christendom' | 'broadcast' | 'digital' | 'future';
+export interface EraDef { id: EraId; n: number; name: string; span: string; startYear: number; line: string; driftMult: number; secScale: number; persMult: number; growth: number; driftBase: number; }
+export const ERAS: EraDef[] = [
+  { id: 'early', n: 1, name: 'Early Church', span: 'AD 33–500', startYear: 33, line: 'Footpaths, Roman roads and letters carried by hand. Courage under persecution.', driftMult: 0.45, secScale: 0.35, persMult: 1.5, growth: 0.55, driftBase: 0.025 },
+  { id: 'christendom', n: 2, name: 'Christendom & Print', span: '500–1900', startYear: 500, line: 'Abbeys, universities, the printing press and ships to new worlds.', driftMult: 0.55, secScale: 0.45, persMult: 0.85, growth: 0.5, driftBase: 0.03 },
+  { id: 'broadcast', n: 3, name: 'Broadcast Era', span: '1900–1990', startYear: 1900, line: 'Radio, television and jet flights carry the Gospel to every home.', driftMult: 1.3, secScale: 0.75, persMult: 1.1, growth: 0.75, driftBase: 0.065 },
+  { id: 'digital', n: 4, name: 'Digital Era', span: '1990–2030', startYear: 1990, line: 'The web, phones and livestreams reach a restless, busy world.', driftMult: 1.75, secScale: 1, persMult: 0.9, growth: 0.95, driftBase: 0.095 },
+  { id: 'future', n: 5, name: 'Future Horizon', span: '2030 onwards', startYear: 2030, line: 'Satellite meshes, holographic sanctuaries and neural prayer links.', driftMult: 1.9, secScale: 1, persMult: 1, growth: 1.1, driftBase: 0.115 },
+];
+export const ERA_IDX: Record<EraId, number> = { early: 0, christendom: 1, broadcast: 2, digital: 3, future: 4 };
+
+export interface Mods { spread: number; land: number; sea: number; air: number; digital: number; oceanic: number; poor: number; rich: number; secRes: number; persRes: number; driftSlow: number; keep: number; sparkRate: number; sparkValue: number; graceIncome: number; }
+export const BASE_MODS: Mods = { spread: 1, land: 0.004, sea: 0.0012, air: 0, digital: 0, oceanic: 0, poor: 0, rich: 0, secRes: 0, persRes: 0, driftSlow: 0, keep: 0, sparkRate: 0, sparkValue: 0, graceIncome: 0 };
+export interface GiftDef { id: string; tree: TreeId; era: EraId; name: string; cost: number; requires: string[]; line: string; mods: Partial<Mods>; driftNow?: number; }
+const G = (id: string, tree: TreeId, era: EraId, name: string, cost: number, requires: string[], line: string, mods: Partial<Mods>, driftNow?: number): GiftDef => ({ id, tree, era, name, cost, requires, line, mods, driftNow });
 export const GIFTS: GiftDef[] = [
-  // Outreach: how faith spreads
-  { id: 'street', tree: 'outreach', name: 'Street Preaching', cost: 5, requires: [], line: 'Faith spreads 25% faster in every lit region.', mods: { spread: 0.25, land: 0.003 } },
-  { id: 'parish', tree: 'outreach', name: 'Parish Churches', cost: 8, requires: ['street'], line: 'Spread +25% and a steady trickle of extra Grace.', mods: { spread: 0.25, graceIncome: 0.03 } },
-  { id: 'translations', tree: 'outreach', name: 'Scripture Translations', cost: 9, requires: ['street'], line: 'The Word in every tongue: spread +15%, Secularism resisted.', mods: { spread: 0.15, secRes: 0.06, land: 0.002 } },
-  { id: 'pilgrimage', tree: 'outreach', name: 'Pilgrimage Routes', cost: 9, requires: ['street'], line: 'Overland routes carry faith to neighbouring regions far faster.', mods: { land: 0.008 } },
-  { id: 'monasteries', tree: 'outreach', name: 'Monasteries & Abbeys', cost: 11, requires: ['parish'], line: 'Spread +20% and Grace Sparks appear 30% more often.', mods: { spread: 0.2, sparkRate: 0.3 } },
-  { id: 'ships', tree: 'outreach', name: 'Missionary Ships & Flights', cost: 13, requires: ['pilgrimage'], line: 'Opens strong sea and air routes between distant regions.', mods: { sea: 0.008, air: 0.006 } },
-  { id: 'radio', tree: 'outreach', name: 'Catholic Radio', cost: 13, requires: ['translations'], line: 'Broadcasts reach every region and wealthy homes listen.', mods: { digital: 0.004, rich: 0.12 }, modernOnly: true },
-  { id: 'youth', tree: 'outreach', name: 'Youth Festivals', cost: 15, requires: ['parish'], line: 'Spread +30% and young pilgrims fly faith abroad.', mods: { spread: 0.3, air: 0.003 } },
-  { id: 'digital', tree: 'outreach', name: 'Digital Evangelisation', cost: 20, requires: ['radio'], line: 'Online missions: strong worldwide reach, big boost in rich regions.', mods: { digital: 0.008, rich: 0.25, secRes: 0.05 }, modernOnly: true },
-  // Works of Mercy: deepening faith and winning hearts
-  { id: 'feeding', tree: 'mercy', name: 'Feeding the Poor', cost: 5, requires: [], line: 'Hearts open in poorer regions (+35%). Secular Drift falls by 4.', mods: { poor: 0.35 }, driftNow: -4 },
-  { id: 'rosary', tree: 'mercy', name: 'Daily Rosary & Sacraments', cost: 7, requires: [], line: 'Extra Grace every day and every Spark is worth 1 more.', mods: { graceIncome: 0.05, sparkValue: 1 } },
-  { id: 'schools', tree: 'mercy', name: 'Parish Schools', cost: 9, requires: ['feeding'], line: 'Spread +15%, wealthy regions warm up, Drift slows 5%.', mods: { spread: 0.15, rich: 0.1, driftSlow: 0.05 } },
-  { id: 'hospitals', tree: 'mercy', name: 'Hospitals & Clinics', cost: 10, requires: ['feeding'], line: 'Poorer regions +25% and Secular Drift slows 8%.', mods: { poor: 0.25, driftSlow: 0.08 } },
-  { id: 'family', tree: 'mercy', name: 'Family Prayer', cost: 11, requires: ['rosary'], line: 'Faith is handed down: Drift slows 10% and erodes 30% less.', mods: { driftSlow: 0.1, keep: 0.3 } },
-  { id: 'art', tree: 'mercy', name: 'Sacred Art & Music', cost: 12, requires: ['schools'], line: 'Beauty wins the wealthy (+25%) and resists Secularism.', mods: { rich: 0.25, secRes: 0.08 } },
-  { id: 'saints', tree: 'mercy', name: "Patron Saints' Witness", cost: 14, requires: ['rosary'], line: 'Grace Sparks appear 50% more often and spread +10%.', mods: { sparkRate: 0.5, spread: 0.1 } },
-  { id: 'retreats', tree: 'mercy', name: 'Retreat Houses', cost: 16, requires: ['family'], line: 'Drift slows a further 12% and erodes 30% less.', mods: { driftSlow: 0.12, keep: 0.3 } },
-  // Steadfastness: overcoming resistance
-  { id: 'apologetics', tree: 'steadfast', name: 'Apologetics', cost: 6, requires: [], line: 'Reasoned answers: Secularism resisted everywhere (+15%).', mods: { secRes: 0.15 } },
-  { id: 'dialogue', tree: 'steadfast', name: 'Interfaith Dialogue', cost: 8, requires: ['apologetics'], line: 'Persecution waves are rarer and 25% weaker.', mods: { persRes: 0.25 } },
-  { id: 'transparency', tree: 'steadfast', name: 'Charitable Transparency', cost: 9, requires: ['apologetics'], line: 'Trust restored: Drift falls by 5 and slows 12%.', mods: { driftSlow: 0.12 }, driftNow: -5 },
-  { id: 'inculturation', tree: 'steadfast', name: 'Cultural Inculturation', cost: 11, requires: ['apologetics'], line: 'The Gospel at home in every culture: spread +15%, poorer regions +15%.', mods: { spread: 0.15, poor: 0.15, secRes: 0.05 } },
-  { id: 'underground', tree: 'steadfast', name: 'Underground Church', cost: 12, requires: ['dialogue'], line: 'Faith survives in secret: persecution 40% weaker.', mods: { persRes: 0.4 } },
-  { id: 'synods', tree: 'steadfast', name: 'Renewal Synods', cost: 15, requires: ['transparency'], line: 'Deep renewal: Secularism resisted (+20%) and Drift falls by 6.', mods: { secRes: 0.2 }, driftNow: -6 },
-  { id: 'martyrs', tree: 'steadfast', name: "Martyrs' Witness", cost: 16, requires: ['underground'], line: 'Courage inspires: persecution 25% weaker and spread +10%.', mods: { persRes: 0.25, spread: 0.1 } },
+  // Outreach (16): how faith spreads
+  G('roads', 'outreach', 'early', 'Footpaths & Roman Roads', 5, [], 'Overland routes open up and faith spreads 10% faster.', { land: 0.004, spread: 0.1 }),
+  G('letters', 'outreach', 'early', 'Apostolic Letters', 6, ['roads'], 'Letters passed hand to hand: spread +20%, doubt resisted.', { spread: 0.2, secRes: 0.03 }),
+  G('housechurch', 'outreach', 'early', 'House Churches', 7, ['roads'], 'Small communities: spread +15%, extra Grace, faith holds firmer.', { spread: 0.15, graceIncome: 0.03, keep: 0.05 }),
+  G('printing', 'outreach', 'christendom', 'Printing Press', 10, ['letters'], 'Books for everyone: spread +25% and doubt resisted.', { spread: 0.25, secRes: 0.05 }),
+  G('ocean', 'outreach', 'christendom', 'Ocean Missions', 10, ['roads'], 'Ships cross the oceans: opens the Americas and Oceania by sea.', { sea: 0.006, oceanic: 1 }),
+  G('vernacular', 'outreach', 'christendom', 'Vernacular Bibles', 11, ['printing'], 'Scripture in every tongue: spread +15%, poorer regions +10%.', { spread: 0.15, poor: 0.1, land: 0.003 }),
+  G('radio', 'outreach', 'broadcast', 'Catholic Radio', 12, ['printing'], 'Broadcasts reach every region and wealthy homes listen.', { digital: 0.003, rich: 0.12 }),
+  G('television', 'outreach', 'broadcast', 'Television Broadcasts', 14, ['radio'], 'Mass on screen: spread +20% and wealthy regions +15%.', { spread: 0.2, rich: 0.15 }),
+  G('aviation', 'outreach', 'broadcast', 'Global Aviation & Papal Journeys', 13, ['ocean'], 'Flights link every airport region to the mission.', { air: 0.006 }),
+  G('wyd', 'outreach', 'broadcast', 'World Youth Days', 15, ['housechurch'], 'Young pilgrims gather: spread +25% and fly faith home.', { spread: 0.25, air: 0.002 }),
+  G('web', 'outreach', 'digital', 'Internet & Web Evangelisation', 16, ['radio'], 'Online missions reach everywhere; wealthy regions +20%.', { digital: 0.005, rich: 0.2, secRes: 0.04 }),
+  G('mobile', 'outreach', 'digital', 'Mobile Prayer Apps', 17, ['web'], 'Prayer in every pocket: spread +20%, Sparks 25% more often.', { spread: 0.2, sparkRate: 0.25 }),
+  G('livestream', 'outreach', 'digital', 'Global Livestreams', 17, ['television'], 'Every Mass online: spread +15% and faith holds firmer.', { spread: 0.15, keep: 0.1 }),
+  G('satellite', 'outreach', 'future', 'Global Satellite Mesh', 20, ['web'], 'Reaches remote and restricted regions directly; persecution weaker.', { digital: 0.006, persRes: 0.15 }),
+  G('holo', 'outreach', 'future', 'Holographic Sanctuaries', 20, ['livestream'], 'Pilgrimage from home: spread +25%, wealthy regions +15%.', { spread: 0.25, rich: 0.15 }),
+  G('neural', 'outreach', 'future', 'Neural Prayer Links', 22, ['mobile'], 'Guided silent prayer: doubt resisted, Drift slows 6%, spread +10%.', { secRes: 0.08, driftSlow: 0.06, spread: 0.1 }),
+  // Works of Mercy (14): deepening faith and winning hearts
+  G('desert', 'mercy', 'early', 'Desert Monastics', 5, [], 'Hermits pray for the world: extra Grace, Sparks 20% more often.', { graceIncome: 0.03, sparkRate: 0.2 }),
+  G('almsgiving', 'mercy', 'early', 'Almsgiving & Deacons', 5, [], 'Poorer regions open up (+30%). Drift falls by 3.', { poor: 0.3 }, -3),
+  G('sacraments', 'mercy', 'early', 'Daily Prayer & Sacraments', 7, ['desert'], 'Extra Grace every day and every Spark is worth 1 more.', { graceIncome: 0.04, sparkValue: 1 }),
+  G('abbeys', 'mercy', 'christendom', 'Abbeys & Scriptoria', 9, ['desert'], 'Spread +15% and Grace Sparks 25% more often.', { spread: 0.15, sparkRate: 0.25 }),
+  G('manuscripts', 'mercy', 'christendom', 'Illuminated Manuscripts', 10, ['abbeys'], 'Beauty wins the wealthy (+15%) and resists doubt.', { rich: 0.15, secRes: 0.05 }),
+  G('universities', 'mercy', 'christendom', 'Great Universities', 12, ['manuscripts'], 'Faith and reason: doubt resisted (+10%), Drift slows 5%.', { secRes: 0.1, driftSlow: 0.05 }),
+  G('hospitals', 'mercy', 'christendom', 'Hospitals & Hospices', 10, ['almsgiving'], 'Care for all: poorer regions +25%, Drift slows 6%.', { poor: 0.25, driftSlow: 0.06 }),
+  G('relief', 'mercy', 'broadcast', 'Modern Relief Agencies', 13, ['hospitals'], 'Relief in every crisis: poorer regions +20%, Drift falls by 4.', { poor: 0.2, driftSlow: 0.05 }, -4),
+  G('schools', 'mercy', 'broadcast', 'Parish Schools Network', 13, ['universities'], 'Spread +15%, wealthy regions +10%, faith holds firmer.', { spread: 0.15, rich: 0.1, keep: 0.1 }),
+  G('familyrosary', 'mercy', 'broadcast', 'Family Rosary Crusade', 12, ['sacraments'], 'Faith handed down: Drift slows 8% and erodes 25% less.', { driftSlow: 0.08, keep: 0.25 }),
+  G('archives', 'mercy', 'digital', 'Digital Scripture Archives', 15, ['manuscripts'], 'Every text online: doubt resisted, Sparks worth 1 more.', { secRes: 0.08, sparkValue: 1 }),
+  G('formation', 'mercy', 'digital', 'Online Retreats & Formation', 16, ['familyrosary'], 'Deep roots: faith erodes 20% less, Drift slows 8%.', { keep: 0.2, driftSlow: 0.08 }),
+  G('microgrids', 'mercy', 'future', 'Solar Parish Microgrids', 18, ['relief'], 'Light and power for poorer regions (+25%) and extra Grace.', { poor: 0.25, graceIncome: 0.04 }),
+  G('corridors', 'mercy', 'future', 'Orbital Relief Corridors', 19, ['relief'], 'Aid anywhere within hours: Drift falls by 5 and slows 6%.', { poor: 0.15, driftSlow: 0.06 }, -5),
+  // Steadfastness (12): overcoming resistance
+  G('catacombs', 'steadfast', 'early', 'Catacombs', 5, [], 'Faith survives underground: persecution 30% weaker.', { persRes: 0.3 }),
+  G('martyrs', 'steadfast', 'early', "Early Martyrs' Witness", 8, ['catacombs'], 'Courage inspires: persecution 20% weaker, spread +10%.', { persRes: 0.2, spread: 0.1 }),
+  G('councils', 'steadfast', 'early', 'Councils & Creeds', 6, [], 'Clear teaching: doubt resisted (+10%) and Drift falls by 3.', { secRes: 0.1 }, -3),
+  G('apologetics', 'steadfast', 'christendom', 'Apologetics & Scholarship', 9, ['councils'], 'Reasoned answers: doubt resisted everywhere (+12%).', { secRes: 0.12 }),
+  G('inculturation', 'steadfast', 'christendom', 'Cultural Inculturation', 11, ['councils'], 'At home in every culture: spread +15%, poorer regions +15%.', { spread: 0.15, poor: 0.15, secRes: 0.04 }),
+  G('dialogue', 'steadfast', 'broadcast', 'Interfaith Dialogue', 10, ['apologetics'], 'Persecution waves are rarer and 20% weaker.', { persRes: 0.2 }),
+  G('underground', 'steadfast', 'broadcast', 'Underground Church', 12, ['martyrs'], 'Faith survives in secret: persecution 25% weaker.', { persRes: 0.25 }),
+  G('synods', 'steadfast', 'broadcast', 'Renewal Synods', 13, ['apologetics'], 'Deep renewal: doubt resisted (+12%) and Drift falls by 5.', { secRes: 0.12 }, -5),
+  G('podcasts', 'steadfast', 'digital', 'Podcasts & Social Witness', 15, ['dialogue'], 'Honest voices online: wealthy regions +15%, doubt resisted.', { secRes: 0.08, rich: 0.15, spread: 0.05 }),
+  G('transparency', 'steadfast', 'digital', 'Charitable Transparency', 14, ['synods'], 'Trust restored: Drift falls by 4 and slows 12%.', { driftSlow: 0.12 }, -4),
+  G('vigils', 'steadfast', 'future', 'Global Prayer Vigils', 18, ['transparency'], 'The world prays as one: Drift slows 10%, faith holds firmer.', { driftSlow: 0.1, keep: 0.15 }),
+  G('hidden', 'steadfast', 'future', 'Hidden Faith Networks', 18, ['underground'], 'Persecution 20% weaker and faith holds firmer.', { persRes: 0.2, keep: 0.1 }),
 ];
 export const GIFT_BY_ID = Object.fromEntries(GIFTS.map((g) => [g.id, g])) as Record<string, GiftDef>;
 export const TREES: { id: TreeId; name: string; blurb: string }[] = [
   { id: 'outreach', name: 'Outreach', blurb: 'How faith spreads' },
-  { id: 'mercy', name: 'Works of Mercy', blurb: 'Deepening faith, winning hearts' },
-  { id: 'steadfast', name: 'Steadfastness', blurb: 'Overcoming resistance' },
+  { id: 'mercy', name: 'Mercy', blurb: 'Works of Mercy: deepening faith, winning hearts' },
+  { id: 'steadfast', name: 'Steadfast', blurb: 'Steadfastness: overcoming resistance' },
 ];
 
-export interface OriginDef { id: string; city: string; region: RegionId; trait: string; traitLine: string; mods: Partial<Mods>; grace?: number; }
+export interface OriginDef { id: string; city: string; region: RegionId; trait: string; traitLine: string; mods: Partial<Mods>; grace?: number; ancient?: boolean; }
 export const ORIGINS: OriginDef[] = [
-  { id: 'jerusalem', city: 'Jerusalem', region: 'mena', trait: 'Way of the Apostles', traitLine: 'Overland routes start stronger.', mods: { land: 0.004 } },
-  { id: 'rome', city: 'Rome', region: 'westernEurope', trait: 'Chair of Peter', traitLine: 'Extra Grace from day one.', mods: { graceIncome: 0.04 }, grace: 4 },
+  { id: 'jerusalem', city: 'Jerusalem', region: 'mena', trait: 'Way of the Apostles', traitLine: 'Overland routes start stronger.', mods: { land: 0.004 }, ancient: true },
+  { id: 'rome', city: 'Rome', region: 'westernEurope', trait: 'Chair of Peter', traitLine: 'Extra Grace from day one.', mods: { graceIncome: 0.04 }, grace: 4, ancient: true },
+  { id: 'antioch', city: 'Antioch', region: 'mena', trait: 'First Called Christians', traitLine: 'Faith spreads 12% faster.', mods: { spread: 0.12 }, ancient: true },
+  { id: 'alexandria', city: 'Alexandria', region: 'mena', trait: 'School of Alexandria', traitLine: 'Sea routes stronger, doubt resisted.', mods: { sea: 0.003, secRes: 0.05 }, ancient: true },
   { id: 'ireland', city: 'Armagh', region: 'britishIsles', trait: 'Wandering Monks', traitLine: 'Sea routes start stronger.', mods: { sea: 0.005 } },
   { id: 'manila', city: 'Manila', region: 'southeastAsia', trait: 'Fiesta Faith', traitLine: 'Faith spreads 15% faster.', mods: { spread: 0.15 } },
   { id: 'mexico', city: 'Mexico City', region: 'centralAmerica', trait: "Guadalupe's Mantle", traitLine: 'Poorer regions open up 20% faster.', mods: { poor: 0.2 } },
@@ -70,71 +102,60 @@ export const ORIGINS: OriginDef[] = [
 ];
 export const ORIGIN_BY_ID = Object.fromEntries(ORIGINS.map((o) => [o.id, o])) as Record<string, OriginDef>;
 
-export type ScenarioId = 'modern' | 'apostolic' | 'renewal';
-export interface ScenarioDef { id: ScenarioId; name: string; line: string; startYear: number; unlock: string; forcedOrigin?: string; driftStart: number; driftMult: number; persMult: number; startFaith?: Partial<Record<RegionId, number>>; }
+export type ScenarioId = 'campaign' | 'modern' | 'renewal';
+export interface ScenarioDef { id: ScenarioId; name: string; line: string; startYear: number; unlock: string; ancientOnly?: boolean; calendar: boolean; timeline?: [number, number][]; oceanicFree?: boolean; parDays: number; growthMult?: number; driftStart: number; driftMult: number; persMult: number; startFaith?: Partial<Record<RegionId, number>>; }
 export const SCENARIOS: ScenarioDef[] = [
-  { id: 'modern', name: 'Modern Digital Era', line: 'Radio, flights and the internet. The classic mission.', startYear: 2027, unlock: 'Open from the start', driftStart: 0, driftMult: 1, persMult: 1 },
-  { id: 'apostolic', name: 'Apostolic Age', line: 'From Jerusalem with sandals and ships. No radio, no internet.', startYear: 33, unlock: 'Win any mission', forcedOrigin: 'jerusalem', driftStart: 0, driftMult: 0.76, persMult: 1.5 },
-  { id: 'renewal', name: 'Age of Renewal', line: 'Faith is everywhere but fading fast. Rekindle the world.', startYear: 2040, unlock: 'Win on Missionary', driftStart: 12, driftMult: 0.86, persMult: 0.8, startFaith: { westernEurope: 0.18, britishIsles: 0.1, northernEurope: 0.06, easternEurope: 0.2, northAmerica: 0.2, centralAmerica: 0.3, southAmerica: 0.32, subSaharanAfrica: 0.25, oceania: 0.12, southeastAsia: 0.15 } },
+  { id: 'campaign', name: 'The Great Commission', line: 'AD 33 to the future: five eras, from Roman roads to satellite meshes.', startYear: 33, unlock: 'Open from the start', ancientOnly: true, calendar: false, timeline: [[0, 33], [400, 500], [860, 1900], [1240, 1990], [1560, 2030], [4000, 2128]], parDays: 2000, driftStart: 0, driftMult: 1, persMult: 1 },
+  { id: 'modern', name: 'Quick Modern Run', line: 'Start in 2027 with the web, flights and phones. A faster mission.', startYear: 2027, unlock: 'Open from the start', calendar: true, oceanicFree: true, parDays: 1200, growthMult: 1.6, driftStart: 0, driftMult: 0.45, persMult: 1 },
+  { id: 'renewal', name: 'Age of Renewal', line: 'Faith is everywhere but fading fast in 2040. Rekindle the world.', startYear: 2040, unlock: 'Win on Missionary', calendar: true, oceanicFree: true, parDays: 900, growthMult: 1.6, driftStart: 12, driftMult: 0.45, persMult: 0.8, startFaith: { westernEurope: 0.18, britishIsles: 0.1, northernEurope: 0.06, easternEurope: 0.2, northAmerica: 0.2, centralAmerica: 0.3, southAmerica: 0.32, subSaharanAfrica: 0.25, oceania: 0.12, southeastAsia: 0.15 } },
 ];
 export const SCENARIO_BY_ID = Object.fromEntries(SCENARIOS.map((s) => [s.id, s])) as Record<ScenarioId, ScenarioDef>;
 
 export type Difficulty = 'pilgrim' | 'missionary' | 'apostle';
 export const DIFFICULTIES: { id: Difficulty; name: string; line: string; target: number; driftMult: number; growth: number }[] = [
   { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 0.8, growth: 1.12 },
-  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1, growth: 1 },
+  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.1, growth: 1 },
   { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Unlocks after a Missionary win.', target: 0.66, driftMult: 1.15, growth: 0.95 },
 ];
 
-export interface FeastDef { id: string; name: string; month?: number; day?: number; easterOffset?: number; region?: RegionId; ancient?: boolean; grace: number; boost: number; drift?: number; headline: string; }
+/** Regional Missions: targeted actions on a single region. */
+export const MISSIONS = {
+  plant: { name: 'Plant a Mission', base: 7, line: 'Send missionaries to reach this region now.' },
+  boost: { name: 'Local Mission Boost', base: 6, days: 90, amount: 0.9, line: 'Faith grows 90% faster here for 90 days.' },
+  shield: { name: 'Persecution Shield', base: 6, days: 150, line: 'Ends persecution here and protects it for 150 days.' },
+} as const;
+export type MissionId = keyof typeof MISSIONS;
+
+export interface FeastDef { id: string; name: string; month?: number; day?: number; easterOffset?: number; region?: RegionId; ancient?: boolean; fromYear?: number; grace: number; boost: number; drift?: number; headline: string; }
 export const FEASTS: FeastDef[] = [
   { id: 'mother', name: 'Mary, Mother of God', month: 1, day: 1, grace: 3, boost: 0, ancient: true, headline: 'New Year opens with the Feast of Mary, Mother of God' },
-  { id: 'bakhita', name: 'St Josephine Bakhita', month: 2, day: 8, region: 'subSaharanAfrica', grace: 2, boost: 0.02, headline: 'Feast of St Josephine Bakhita fills churches across Africa' },
-  { id: 'cyril', name: 'Sts Cyril and Methodius', month: 2, day: 14, region: 'easternEurope', grace: 2, boost: 0.02, headline: 'Sts Cyril and Methodius honoured: new translations spread east' },
-  { id: 'patrick', name: 'St Patrick', month: 3, day: 17, region: 'britishIsles', grace: 2, boost: 0.03, headline: 'St Patrick’s Day processions light up the British Isles' },
+  { id: 'bakhita', fromYear: 1950, name: 'St Josephine Bakhita', month: 2, day: 8, region: 'subSaharanAfrica', grace: 2, boost: 0.02, headline: 'Feast of St Josephine Bakhita fills churches across Africa' },
+  { id: 'cyril', fromYear: 870, name: 'Sts Cyril and Methodius', month: 2, day: 14, region: 'easternEurope', grace: 2, boost: 0.02, headline: 'Sts Cyril and Methodius honoured: new translations spread east' },
+  { id: 'patrick', fromYear: 470, name: 'St Patrick', month: 3, day: 17, region: 'britishIsles', grace: 2, boost: 0.03, headline: 'St Patrick’s Day processions light up the British Isles' },
   { id: 'easter', name: 'Easter Sunday', easterOffset: 0, grace: 6, boost: 0.01, drift: -1.5, ancient: true, headline: 'He is risen! Easter joy rings out across the world' },
   { id: 'pentecost', name: 'Pentecost', easterOffset: 49, grace: 4, boost: 0.01, ancient: true, headline: 'Pentecost: the Gospel is heard in many tongues' },
-  { id: 'lwanga', name: 'St Charles Lwanga and Companions', month: 6, day: 3, region: 'subSaharanAfrica', grace: 2, boost: 0.02, headline: 'Pilgrims walk to Namugongo for the Uganda Martyrs' },
+  { id: 'lwanga', fromYear: 1890, name: 'St Charles Lwanga and Companions', month: 6, day: 3, region: 'subSaharanAfrica', grace: 2, boost: 0.02, headline: 'Pilgrims walk to Namugongo for the Uganda Martyrs' },
   { id: 'peterpaul', name: 'Sts Peter and Paul', month: 6, day: 29, region: 'westernEurope', grace: 3, boost: 0.02, ancient: true, headline: 'Rome celebrates Sts Peter and Paul with crowds of pilgrims' },
   { id: 'thomas', name: 'St Thomas the Apostle', month: 7, day: 3, region: 'southAsia', grace: 2, boost: 0.02, ancient: true, headline: 'Feast of St Thomas: the faith of India’s ancient Christians inspires many' },
-  { id: 'benedict', name: 'St Benedict', month: 7, day: 11, region: 'westernEurope', grace: 2, boost: 0.015, headline: 'St Benedict’s feast: abbeys open their doors to visitors' },
-  { id: 'kateri', name: 'St Kateri Tekakwitha', month: 7, day: 14, region: 'northAmerica', grace: 2, boost: 0.02, headline: 'St Kateri Tekakwitha honoured across North America' },
-  { id: 'bridget', name: 'St Bridget of Sweden', month: 7, day: 23, region: 'northernEurope', grace: 2, boost: 0.02, headline: 'Feast of St Bridget of Sweden warms the North' },
-  { id: 'charbel', name: 'St Charbel', month: 7, day: 24, region: 'mena', grace: 2, boost: 0.02, headline: 'Thousands visit the hermitage of St Charbel in Lebanon' },
-  { id: 'mackillop', name: 'St Mary MacKillop', month: 8, day: 8, region: 'oceania', grace: 2, boost: 0.02, headline: 'St Mary MacKillop’s schools celebrate her feast across Oceania' },
+  { id: 'benedict', fromYear: 550, name: 'St Benedict', month: 7, day: 11, region: 'westernEurope', grace: 2, boost: 0.015, headline: 'St Benedict’s feast: abbeys open their doors to visitors' },
+  { id: 'kateri', fromYear: 1700, name: 'St Kateri Tekakwitha', month: 7, day: 14, region: 'northAmerica', grace: 2, boost: 0.02, headline: 'St Kateri Tekakwitha honoured across North America' },
+  { id: 'bridget', fromYear: 1380, name: 'St Bridget of Sweden', month: 7, day: 23, region: 'northernEurope', grace: 2, boost: 0.02, headline: 'Feast of St Bridget of Sweden warms the North' },
+  { id: 'charbel', fromYear: 1900, name: 'St Charbel', month: 7, day: 24, region: 'mena', grace: 2, boost: 0.02, headline: 'Thousands visit the hermitage of St Charbel in Lebanon' },
+  { id: 'mackillop', fromYear: 1910, name: 'St Mary MacKillop', month: 8, day: 8, region: 'oceania', grace: 2, boost: 0.02, headline: 'St Mary MacKillop’s schools celebrate her feast across Oceania' },
   { id: 'assumption', name: 'The Assumption', month: 8, day: 15, grace: 3, boost: 0.005, ancient: true, headline: 'The Assumption of Our Lady celebrated with processions worldwide' },
-  { id: 'rose', name: 'St Rose of Lima', month: 8, day: 23, region: 'southAmerica', grace: 2, boost: 0.02, headline: 'Lima rejoices on the feast of St Rose' },
-  { id: 'claver', name: 'St Peter Claver', month: 9, day: 9, region: 'centralAmerica', grace: 2, boost: 0.02, headline: 'St Peter Claver remembered: a wave of care for the forgotten' },
-  { id: 'kim', name: 'Sts Andrew Kim and Companions', month: 9, day: 20, region: 'eastAsia', grace: 2, boost: 0.02, headline: 'Korean martyrs honoured: courage spreads across East Asia' },
-  { id: 'ruiz', name: 'St Lorenzo Ruiz', month: 9, day: 28, region: 'southeastAsia', grace: 2, boost: 0.02, headline: 'Feast of St Lorenzo Ruiz celebrated across the Philippines' },
-  { id: 'therese', name: 'St Thérèse of Lisieux', month: 10, day: 1, grace: 4, boost: 0.005, headline: 'St Thérèse, patroness of missions, inspires new missionaries' },
-  { id: 'francis', name: 'St Francis of Assisi', month: 10, day: 4, region: 'westernEurope', grace: 2, boost: 0.01, drift: -1, headline: 'Feast of St Francis sparks a charity wave across Europe' },
+  { id: 'rose', fromYear: 1620, name: 'St Rose of Lima', month: 8, day: 23, region: 'southAmerica', grace: 2, boost: 0.02, headline: 'Lima rejoices on the feast of St Rose' },
+  { id: 'claver', fromYear: 1660, name: 'St Peter Claver', month: 9, day: 9, region: 'centralAmerica', grace: 2, boost: 0.02, headline: 'St Peter Claver remembered: a wave of care for the forgotten' },
+  { id: 'kim', fromYear: 1850, name: 'Sts Andrew Kim and Companions', month: 9, day: 20, region: 'eastAsia', grace: 2, boost: 0.02, headline: 'Korean martyrs honoured: courage spreads across East Asia' },
+  { id: 'ruiz', fromYear: 1640, name: 'St Lorenzo Ruiz', month: 9, day: 28, region: 'southeastAsia', grace: 2, boost: 0.02, headline: 'Feast of St Lorenzo Ruiz celebrated across the Philippines' },
+  { id: 'therese', fromYear: 1900, name: 'St Thérèse of Lisieux', month: 10, day: 1, grace: 4, boost: 0.005, headline: 'St Thérèse, patroness of missions, inspires new missionaries' },
+  { id: 'francis', fromYear: 1230, name: 'St Francis of Assisi', month: 10, day: 4, region: 'westernEurope', grace: 2, boost: 0.01, drift: -1, headline: 'Feast of St Francis sparks a charity wave across Europe' },
   { id: 'andrew', name: 'St Andrew the Apostle', month: 11, day: 30, region: 'northAsia', grace: 2, boost: 0.02, ancient: true, headline: 'St Andrew’s Day: missions push across the steppe' },
-  { id: 'xavier', name: 'St Francis Xavier', month: 12, day: 3, region: 'eastAsia', grace: 3, boost: 0.015, headline: 'St Francis Xavier’s feast stirs missionary zeal in Asia' },
-  { id: 'guadalupe', name: 'Our Lady of Guadalupe', month: 12, day: 12, region: 'centralAmerica', grace: 3, boost: 0.03, headline: 'Millions of pilgrims honour Our Lady of Guadalupe' },
+  { id: 'xavier', fromYear: 1560, name: 'St Francis Xavier', month: 12, day: 3, region: 'eastAsia', grace: 3, boost: 0.015, headline: 'St Francis Xavier’s feast stirs missionary zeal in Asia' },
+  { id: 'guadalupe', fromYear: 1540, name: 'Our Lady of Guadalupe', month: 12, day: 12, region: 'centralAmerica', grace: 3, boost: 0.03, headline: 'Millions of pilgrims honour Our Lady of Guadalupe' },
   { id: 'christmas', name: 'Christmas Day', month: 12, day: 25, grace: 6, boost: 0.01, drift: -1.5, ancient: true, headline: 'Christmas: midnight Masses glow in every time zone' },
 ];
 
-export interface EventEffect { grace?: number; drift?: number; faithAll?: number; faithTarget?: number; endPersecution?: boolean; spreadBuff?: number; buffDays?: number; }
-export interface EventDef { id: string; title: string; body: string; target?: 'poorest' | 'persecuted' | 'secular' | 'random'; ancientOk?: boolean; a: { label: string; line: string; fx: EventEffect }; b: { label: string; line: string; fx: EventEffect }; }
-export const EVENTS: EventDef[] = [
-  { id: 'famine', title: 'Famine Relief Opportunity', body: 'Drought has struck {region}. Parishes ask whether to send help.', target: 'poorest', ancientOk: true, a: { label: 'Send relief', line: '−6 Grace, faith grows there, Drift −4', fx: { grace: -6, faithTarget: 0.06, drift: -4 } }, b: { label: 'Pray and wait', line: '+2 Grace', fx: { grace: 2 } } },
-  { id: 'debate', title: 'Public Debate', body: 'A famous sceptic challenges the faithful to a televised debate.', target: 'secular', a: { label: 'Accept the challenge', line: 'Faith rises there, Drift +2', fx: { faithTarget: 0.05, drift: 2 } }, b: { label: 'Decline politely', line: 'Drift +1', fx: { drift: 1 } } },
-  { id: 'jubilee', title: 'Jubilee Year', body: 'A Holy Year is proclaimed. Pilgrims are asking for help to travel.', ancientOk: false, a: { label: 'Fund pilgrim travel', line: '−8 Grace, spread +40% for 120 days', fx: { grace: -8, spreadBuff: 0.4, buffDays: 120 } }, b: { label: 'Keep it local', line: '+4 Grace', fx: { grace: 4 } } },
-  { id: 'council', title: 'A Council Gathers', body: 'Bishops gather to discuss how to speak to a changing world.', ancientOk: true, a: { label: 'Focus on renewal', line: 'Drift −6', fx: { drift: -6 } }, b: { label: 'Focus on mission', line: 'Spread +30% for 90 days', fx: { spreadBuff: 0.3, buffDays: 90 } } },
-  { id: 'scandal', title: 'Trust Shaken', body: 'A financial scandal in one diocese makes headlines.', a: { label: 'Open the books', line: '−5 Grace, Drift −3', fx: { grace: -5, drift: -3 } }, b: { label: 'Say nothing', line: 'Drift +6', fx: { drift: 6 } } },
-  { id: 'persecution', title: 'Faithful Under Pressure', body: 'Believers in {region} face arrests and closed churches.', target: 'persecuted', ancientOk: true, a: { label: 'Speak up for them', line: '−6 Grace, persecution ends there', fx: { grace: -6, endPersecution: true } }, b: { label: 'Quiet diplomacy', line: 'Faith dips there, +3 Grace', fx: { faithTarget: -0.03, grace: 3 } } },
-  { id: 'radio-offer', title: 'Airwaves for Sale', body: 'A national broadcaster in {region} offers cheap airtime.', target: 'random', a: { label: 'Buy the airtime', line: '−7 Grace, faith grows there', fx: { grace: -7, faithTarget: 0.07 } }, b: { label: 'Not now', line: '+2 Grace', fx: { grace: 2 } } },
-  { id: 'vocations', title: 'Wave of Vocations', body: 'A surge of young people ask to join religious orders.', ancientOk: true, a: { label: 'Send them abroad', line: 'Spread +35% for 100 days', fx: { spreadBuff: 0.35, buffDays: 100 } }, b: { label: 'Strengthen parishes', line: '+8 Grace', fx: { grace: 8 } } },
-  { id: 'flood', title: 'Floods and Rescue', body: 'Floods hit {region}. Catholic charities could lead the response.', target: 'random', ancientOk: true, a: { label: 'Lead the rescue', line: '−5 Grace, faith grows there, Drift −3', fx: { grace: -5, faithTarget: 0.05, drift: -3 } }, b: { label: 'Support from afar', line: '+1 Grace', fx: { grace: 1 } } },
-  { id: 'cathedral', title: 'Cathedral Restoration', body: 'An ancient cathedral in {region} needs urgent repair.', target: 'secular', ancientOk: false, a: { label: 'Restore it', line: '−6 Grace, faith grows there, Drift −2', fx: { grace: -6, faithTarget: 0.05, drift: -2 } }, b: { label: 'Turn it into a museum', line: '+5 Grace, Drift +3', fx: { grace: 5, drift: 3 } } },
-  { id: 'missionaries', title: 'Missionaries Ask to Sail', body: 'A band of missionaries are ready to set out.', ancientOk: true, a: { label: 'Bless their journey', line: '−4 Grace, faith rises everywhere', fx: { grace: -4, faithAll: 0.015 } }, b: { label: 'Keep them home', line: '+3 Grace', fx: { grace: 3 } } },
-  { id: 'influencer', title: 'Viral Testimony', body: 'A young convert’s story is spreading online.', a: { label: 'Share it widely', line: 'Spread +25% for 80 days, Drift +1', fx: { spreadBuff: 0.25, buffDays: 80, drift: 1 } }, b: { label: 'Let it be', line: '+3 Grace', fx: { grace: 3 } } },
-  { id: 'refugees', title: 'Refugees at the Border', body: 'Families fleeing conflict arrive in {region}.', target: 'random', ancientOk: true, a: { label: 'Welcome the stranger', line: '−6 Grace, faith grows there, Drift −3', fx: { grace: -6, faithTarget: 0.05, drift: -3 } }, b: { label: 'Leave it to others', line: 'Drift +2', fx: { drift: 2 } } },
-  { id: 'eucharistic', title: 'Eucharistic Congress', body: 'A great Eucharistic Congress could be hosted in {region}.', target: 'random', a: { label: 'Host it', line: '−8 Grace, faith grows strongly there', fx: { grace: -8, faithTarget: 0.09 } }, b: { label: 'Hold a smaller gathering', line: '+2 Grace', fx: { grace: 2 } } },
-  { id: 'laws', title: 'A Hostile New Law', body: 'Lawmakers propose limits on religious schools.', a: { label: 'Campaign against it', line: '−5 Grace, Drift −2', fx: { grace: -5, drift: -2 } }, b: { label: 'Adapt quietly', line: 'Drift +4', fx: { drift: 4 } } },
-  { id: 'saint', title: 'A New Saint', body: 'A beloved local figure from {region} is canonised.', target: 'random', ancientOk: true, a: { label: 'Celebrate worldwide', line: 'Faith rises everywhere, +3 Grace', fx: { faithAll: 0.01, grace: 3 } }, b: { label: 'Celebrate locally', line: 'Faith grows strongly there', fx: { faithTarget: 0.06 } } },
-];
+export { EVENTS, type EventDef, type EventEffect } from './events';
 
 export const RANKS = [
   { min: 0, name: 'Faithful Pilgrim' },

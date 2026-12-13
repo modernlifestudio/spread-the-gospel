@@ -11,11 +11,11 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1B365D"
+      "backgroundColor": "#0B1E3D"
     },
     "ios": {
       "bundleIdentifier": "com.modernlifestudio.spreadthegospel",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": false,
       "usesNonExemptEncryption": false,
       "infoPlist": {
@@ -57,7 +57,11 @@
       }
     },
     "android": {
-      "package": "com.modernlifestudio.spreadthegospel"
+      "package": "com.modernlifestudio.spreadthegospel",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B1E3D"
+      }
     },
     "platforms": [
       "ios",
