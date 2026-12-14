@@ -4,8 +4,8 @@
  * casual  = buys a gift a month in a fixed order (the old "monthly buyer"), simple event rule, no missions.
  * passive = Quiet stance, picks the safest option, a gift every quarter, no missions.
  * random  = random choices and random gifts. idle = does nothing. */
-import { GIFTS, GIFT_BY_ID, REGIONS, type Mods } from '../content/data';
-import { buy, canAfford, canBuy, canMission, collectSpark, diff, dismissEra, eventDef, eventGrace, giftAvailable, giftCost, newGame, resolveEvent, runMission, setStance, tick, type GameState } from './game';
+import { GIFTS, GIFT_BY_ID, REGIONS, WORKS, type Mods } from '../content/data';
+import { buyWork, canWork, workCost, buy, canAfford, canBuy, canMission, collectSpark, diff, dismissEra, eventDef, eventGrace, giftAvailable, giftCost, newGame, resolveEvent, runMission, setStance, tick, type GameState } from './game';
 import type { EventEffect } from '../content/events';
 import type { Difficulty, ScenarioId } from '../content/data';
 export type Strategy = 'smart' | 'greedy' | 'casual' | 'passive' | 'random' | 'idle';
@@ -20,8 +20,8 @@ export function autoplay(o: { strategy: Strategy; seed: number; origin?: string;
     if (s.pending) { const pick = st === 'idle' ? 'b' : st === 'random' ? (rnd() < 0.5 ? 'a' : 'b') : st === 'smart' ? smartEvent(s) : st === 'greedy' ? greedyEvent(s) : st === 'passive' ? safeEvent(s) : chooseEvent(s); resolveEvent(s, canAfford(s, pick) ? pick : pick === 'a' ? 'b' : 'a'); }
     tick(s); o.onTick?.(s);
     for (const k of [...s.sparks]) if (k.expires - s.day < 26 && rnd() < collectP / 4) collectSpark(s, k.id);
-    if (st === 'smart') { stance(s); const next = smartPick(s); if (next && canBuy(s, next)) buy(s, next); else if (s.day % 5 === 0) missions(s, next ? giftCost(s, next) : 0); }
-    else if (st === 'greedy') { if (s.stance !== 'bold') setStance(s, 'bold'); const opts = GIFTS.filter((g) => canBuy(s, g.id)).sort((a, b) => greedValue(b.mods) - greedValue(a.mods)); { const v = REGIONS.find((x) => canMission(s, 'vigil', x.id)); if (v) runMission(s, 'vigil', v.id); } if (opts.length) buy(s, opts[0].id); else if (s.day % 5 === 0) { const t = REGIONS.find((x) => canMission(s, 'plant', x.id)); if (t) runMission(s, 'plant', t.id); } }
+    if (st === 'smart') { stance(s); const next = smartPick(s); if (next && canBuy(s, next)) buy(s, next); else { if (s.day % 5 === 0) missions(s, next ? giftCost(s, next) : 0); const spare = s.grace - (next ? giftCost(s, next) : 0); const w = WORKS.filter((x) => canWork(s, x.id) && workCost(s, x.id) <= spare).sort((a, b) => giftValue(s, b.mods) / workCost(s, b.id) - giftValue(s, a.mods) / workCost(s, a.id))[0]; if (w) buyWork(s, w.id); } }
+    else if (st === 'greedy') { if (s.stance !== 'bold') setStance(s, 'bold'); const opts = GIFTS.filter((g) => canBuy(s, g.id)).sort((a, b) => greedValue(b.mods) - greedValue(a.mods)); { const v = REGIONS.find((x) => canMission(s, 'vigil', x.id)); if (v) runMission(s, 'vigil', v.id); } if (opts.length) buy(s, opts[0].id); else if (WORKS.some((x) => canWork(s, x.id))) buyWork(s, WORKS.find((x) => canWork(s, x.id))!.id); else if (s.day % 5 === 0) { const t = REGIONS.find((x) => canMission(s, 'plant', x.id)); if (t) runMission(s, 'plant', t.id); } }
     else if (st === 'casual' && s.day % 30 === 0) { const next = PRIORITY.find((id) => !s.owned.includes(id) && giftAvailable(s, id)); if (next && canBuy(s, next)) buy(s, next); }
     else if (st === 'passive') { if (s.stance !== 'quiet') setStance(s, 'quiet'); if (s.day % 90 === 0) { const next = PRIORITY.find((id) => canBuy(s, id)); if (next) buy(s, next); } }
     else if (st === 'random' && s.day % 20 === 0) { const opts = GIFTS.filter((g) => canBuy(s, g.id)); if (opts.length) buy(s, opts[Math.floor(rnd() * opts.length)].id); }

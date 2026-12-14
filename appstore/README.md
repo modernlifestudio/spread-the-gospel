@@ -16,7 +16,7 @@ Prepared 13 Dec 2026 (UK time). Nothing has been created or changed in App Store
 | App Preview, 22.7 s, 886x1920, H.264 30 fps + silent stereo AAC | appstore/preview/app-preview-886x1920.mp4 (poster: preview/poster-frame.png) |
 | Raw captures (real web export of this build) | appstore/raw/ |
 
-Screenshot captions (2 to 4 words, white on navy): Light Up the World; Begin in AD 33; Unlock 42 Gifts; Five Eras of History; Send Regional Missions; Choose Wisely; The World Rejoices. Slot 1 is the brightest late-game map so the first three slots read in search.
+Screenshot captions (2 to 4 words, white on navy): Light Up the World; Begin in AD 33; Unlock 57 Gifts (caption text updated; the screenshot image still says 42 and must be regenerated before any submission); Five Eras of History; Send Regional Missions; Choose Wisely; The World Rejoices. Slot 1 is the brightest late-game map so the first three slots read in search.
 Preview: opens on a near-full gold map at 2x ("Light Up the World") for the 2-second hook, then AD 33 play and gifts, the Broadcast Era card, a decision event and the victory screen.
 Rebuild: npx expo export --platform web --output-dir dist-web; serve it; npx tsx scripts/qa-states-v4.ts; MODE=store|video|qa node scripts/qa-v4.cjs (PW=path to playwright-core, PORT); python3 scripts/compose_screens.py; ffmpeg command in this README's history (commit message); python3 scripts/build_store_metadata.py (run inside appstore/).
 

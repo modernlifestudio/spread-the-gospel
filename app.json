@@ -15,7 +15,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.modernlifestudio.spreadthegospel",
-      "buildNumber": "7",
+      "buildNumber": "8",
       "supportsTablet": false,
       "usesNonExemptEncryption": false,
       "infoPlist": {

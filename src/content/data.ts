@@ -35,7 +35,7 @@ export const ERA_IDX: Record<EraId, number> = { early: 0, christendom: 1, broadc
 export interface Mods { spread: number; land: number; sea: number; air: number; digital: number; oceanic: number; poor: number; rich: number; secRes: number; persRes: number; driftSlow: number; keep: number; sparkRate: number; sparkValue: number; graceIncome: number; notice: number; calm: number; schismRisk: number; pierce: number; }
 export const BASE_MODS: Mods = { spread: 1, land: 0.004, sea: 0.0012, air: 0, digital: 0, oceanic: 0, poor: 0, rich: 0, secRes: 0, persRes: 0, driftSlow: 0, keep: 0, sparkRate: 0, sparkValue: 0, graceIncome: 0, notice: 0, calm: 0, schismRisk: 0, pierce: 0 };
 /** Unlock conditions read from the state of the world, not the calendar. */
-export interface Gate { anyFaith?: number; avgFaith?: number; lit?: number; reached?: number; oppAbove?: number; oppBelow?: number; }
+export interface Gate { /** Historical year the gift becomes possible (never earlier than its era). */ year?: number; anyFaith?: number; avgFaith?: number; lit?: number; reached?: number; oppAbove?: number; oppBelow?: number; }
 /** era = where it sits in the tree; tech gifts also need their invention (the era to have begun). excl = choose one per group. */
 export interface GiftDef { id: string; tree: TreeId; era: EraId; name: string; cost: number; requires: string[]; gate: Gate; line: string; con: string; mods: Partial<Mods>; driftNow?: number; excl?: string; tech?: boolean; }
 const G = (id: string, tree: TreeId, era: EraId, name: string, cost: number, requires: string[], gate: Gate, line: string, con: string, mods: Partial<Mods>, x: { driftNow?: number; excl?: string; tech?: boolean } = {}): GiftDef => ({ id, tree, era, name, cost, requires, gate, line, con, mods, ...x });
@@ -135,12 +135,27 @@ export const SCENARIO_BY_ID = Object.fromEntries(SCENARIOS.map((s) => [s.id, s])
 export type Difficulty = 'pilgrim' | 'missionary' | 'apostle';
 /** tension = how hard opposing forces push back (Opposition build-up). Build 6 made every level harder. */
 export const DIFFICULTIES: { id: Difficulty; name: string; line: string; target: number; driftMult: number; growth: number; tension: number }[] = [
-  { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 1.0, growth: 1.05, tension: 1.0 },
+  { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 1.15, growth: 1.05, tension: 1.2 },
   { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.22, growth: 0.97, tension: 1.35 },
-  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Part of the Full Mission Unlock.', target: 0.66, driftMult: 1.2, growth: 0.92, tension: 1.3 },
+  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Part of the Full Mission Unlock.', target: 0.66, driftMult: 1.2, growth: 0.92, tension: 1.45 },
 ];
 
 /** Regional Missions: targeted actions on a single region. */
+/** Historical dates: a gift can never be taken before it existed. Gifts not listed open with their era. */
+export const GIFT_YEAR: Record<string, number> = {
+  letters: 50, housechurch: 40, sacraments: 60, catacombs: 150, martyrs: 64, desert: 270, councils: 325, imperial: 313, freechurch: 313,
+  abbeys: 529, manuscripts: 600, hospitals: 500, apologetics: 500, centre: 1073, universities: 1100, militaryorders: 1119, friars: 1209, printing: 1450, ocean: 1492, vernacular: 1520, inculturation: 1580,
+  underground: 1917, radio: 1931, relief: 1943, familyrosary: 1947, television: 1950, smallgroups: 1960, aviation: 1964, dialogue: 1965, synods: 1965, wyd: 1985,
+  archives: 1991, web: 1995, formation: 1995, deepformation: 1998, viralcampaigns: 2004, livestream: 2005, podcasts: 2005, mobile: 2008,
+};
+for (const g of GIFTS) if (GIFT_YEAR[g.id]) g.gate.year = GIFT_YEAR[g.id];
+/** Repeatable works: a Grace sink in each main tree, each level with a benefit and a cost. More levels open with each era. */
+export interface WorkDef { id: string; tree: TreeId; name: string; line: string; con: string; base: number; mods: Partial<Mods>; }
+export const WORKS: WorkDef[] = [
+  { id: 'sendmore', tree: 'outreach', name: 'Send More Missionaries', base: 8, line: 'Each level: faith spreads 6% faster.', con: 'Each level: Opposition builds 6% faster.', mods: { spread: 0.06, notice: 0.06 } },
+  { id: 'charity', tree: 'mercy', name: 'Fund Works of Mercy', base: 8, line: 'Each level: Secular Drift rises 4% slower and faith holds 3% firmer.', con: 'Each level: running costs cut Grace income a little.', mods: { driftSlow: 0.04, keep: 0.03, graceIncome: -0.004 } },
+  { id: 'catechists', tree: 'steadfast', name: 'Train Catechists', base: 8, line: 'Each level: doubt resisted 3% more and persecution 4% weaker.', con: 'Each level: training takes people from the field, so spread is 2% slower.', mods: { secRes: 0.03, persRes: 0.04, spread: -0.02 } },
+];
 export const MISSIONS = {
   plant: { name: 'Plant a Mission', base: 7, line: 'Send missionaries to reach this region now. A new community eases Secular Drift.' },
   boost: { name: 'Local Mission Boost', base: 6, days: 90, amount: 0.9, line: 'Faith grows 90% faster here for 90 days.' },
