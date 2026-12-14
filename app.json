@@ -3,7 +3,7 @@
     "name": "Spread the Gospel",
     "slug": "spread-the-gospel",
     "scheme": "spreadthegospel",
-    "owner": "modern-life-studio",
+    "owner": "modernlifestudio",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -71,7 +71,7 @@
     "plugins": [],
     "extra": {
       "eas": {
-        "projectId": "0236ab12-95cc-4f15-a19a-1f00ca0eaba0"
+        "projectId": "550e0baf-da1d-4312-9dfa-7244e17fbae5"
       }
     }
   }
