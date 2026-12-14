@@ -38,3 +38,46 @@ renewal   apostle     smart   win 100%  winMin@2x 3.8  winYear 2043  lossDay -  
 renewal   apostle     casual  win   5%  winMin@2x 3.6  winYear 2043  lossDay 1000  lit 11.6  gifts 23.1  missions 0.0  events 8.8  peakDrift 100
 renewal   apostle     random  win   8%  winMin@2x 3.7  winYear 2043  lossDay 922  lit 10.4  gifts 21.9  missions 0.0  events 8.3  peakDrift 99
 renewal   apostle     idle    win   0%  winMin@2x -  winYear -  lossDay 807  lit 2.9  gifts 0.0  missions 0.0  events 7.2  peakDrift 100
+
+==== BUILD 6 (14 Dec 2026): strategy layer, harder on every level ====
+Tom's feedback on build 5: too easy on Missionary, everything unlocked in era one, waiting around halfway through.
+
+Pacing and pushback report, npx tsx scripts/pacing.ts (smart = planned gifts + missions + weighs consequences; casual = a gift a month, no missions; random = random gifts).
+idle = share of ticks with no unowned gift open to work towards and no decision on screen. maxGap = longest stretch without a decision or purchase (ticks; seconds at 1x).
+pushbacks/run = persecution waves + opposing-force cards (historic and Opposition-driven).
+
+BEFORE (build 5, commit bc76834, 30 runs each):
+pilgrim     smart   win 100%  min@1x 15.0  idle 37%  allEra1Gifts 100% of runs at 62% through era 1  maxGap 133t (53s)  avgMaxGap 99t  pushbacks/run 5.0
+pilgrim     casual  win 100%  min@1x 16.9  idle 31%  allEra1Gifts 100% of runs at 50% through era 1  maxGap 112t (45s)  avgMaxGap 89t  pushbacks/run 3.7
+pilgrim     random  win 100%  min@1x 17.6  idle 48%  allEra1Gifts 100% of runs at 44% through era 1  maxGap 138t (55s)  avgMaxGap 112t  pushbacks/run 3.4
+missionary  smart   win  87%  min@1x 16.0  idle 32%  allEra1Gifts 100% of runs at 64% through era 1  maxGap 128t (51s)  avgMaxGap 100t  pushbacks/run 4.8
+missionary  casual  win  67%  min@1x 18.3  idle 30%  allEra1Gifts 100% of runs at 50% through era 1  maxGap 120t (48s)  avgMaxGap 95t  pushbacks/run 4.0
+missionary  random  win  30%  min@1x 18.8  idle 49%  allEra1Gifts 100% of runs at 44% through era 1  maxGap 137t (55s)  avgMaxGap 113t  pushbacks/run 3.8
+apostle     smart   win  87%  min@1x 17.1  idle 30%  allEra1Gifts 100% of runs at 63% through era 1  maxGap 133t (53s)  avgMaxGap 100t  pushbacks/run 5.5
+apostle     casual  win  73%  min@1x 19.1  idle 32%  allEra1Gifts 100% of runs at 50% through era 1  maxGap 136t (54s)  avgMaxGap 109t  pushbacks/run 4.3
+apostle     random  win  10%  min@1x 19.3  idle 49%  allEra1Gifts 100% of runs at 44% through era 1  maxGap 139t (56s)  avgMaxGap 118t  pushbacks/run 3.7
+
+AFTER (build 6, 40 runs each):
+pilgrim     smart   win 100%  min@1x 18.8  idle 2%  allEra1Gifts 23% of runs at 94% through era 1  maxGap 99t (40s)  avgMaxGap 87t  pushbacks/run 27.4  gifts 31.0/42
+pilgrim     casual  win  78%  min@1x 20.3  idle 12%  allEra1Gifts 100% of runs at 85% through era 1  maxGap 99t (40s)  avgMaxGap 91t  pushbacks/run 23.4  gifts 32.7/42
+pilgrim     random  win  30%  min@1x 20.9  idle 20%  allEra1Gifts 100% of runs at 78% through era 1  maxGap 99t (40s)  avgMaxGap 90t  pushbacks/run 21.9  gifts 34.9/42
+missionary  smart   win  80%  min@1x 20.6  idle 2%  allEra1Gifts 15% of runs at 96% through era 1  maxGap 98t (39s)  avgMaxGap 91t  pushbacks/run 31.9  gifts 32.4/42
+missionary  casual  win   3%  min@1x 21.7  idle 12%  allEra1Gifts 100% of runs at 85% through era 1  maxGap 99t (40s)  avgMaxGap 88t  pushbacks/run 25.4  gifts 30.9/42
+missionary  random  win   0%  min@1x -  idle 21%  allEra1Gifts 100% of runs at 79% through era 1  maxGap 99t (40s)  avgMaxGap 88t  pushbacks/run 23.2  gifts 32.2/42
+apostle     smart   win  55%  min@1x 21.7  idle 1%  allEra1Gifts 13% of runs at 97% through era 1  maxGap 99t (40s)  avgMaxGap 91t  pushbacks/run 35.3  gifts 33.3/42
+apostle     casual  win   3%  min@1x 21.3  idle 12%  allEra1Gifts 100% of runs at 85% through era 1  maxGap 98t (39s)  avgMaxGap 88t  pushbacks/run 27.9  gifts 31.6/42
+apostle     random  win   0%  min@1x -  idle 21%  allEra1Gifts 100% of runs at 79% through era 1  maxGap 99t (40s)  avgMaxGap 87t  pushbacks/run 26.1  gifts 32.2/42
+
+Campaign balance (npx tsx scripts/balance.ts 40 campaign), build 6:
+campaign  pilgrim     smart   win 100%  winMin@2x 9.4  winYear 2055  lossDay -  lit 14.0  gifts 31.0  missions 22.9  events 51.8  peakDrift 70
+campaign  pilgrim     casual  win  78%  winMin@2x 10.1  winYear 2062  lossDay 2938  lit 13.4  gifts 32.7  missions 0.0  events 53.8  peakDrift 87
+campaign  pilgrim     random  win  30%  winMin@2x 10.4  winYear 2065  lossDay 3035  lit 11.9  gifts 34.9  missions 0.0  events 53.7  peakDrift 98
+campaign  pilgrim     idle    win   0%  winMin@2x -  winYear -  lossDay 2354  lit 0.0  gifts 0.0  missions 0.0  events 43.8  peakDrift 100
+campaign  missionary  smart   win  80%  winMin@2x 10.3  winYear 2064  lossDay 3092  lit 13.8  gifts 32.4  missions 24.8  events 55.3  peakDrift 91
+campaign  missionary  casual  win   3%  winMin@2x 10.8  winYear 2070  lossDay 2819  lit 8.7  gifts 30.9  missions 0.0  events 51.8  peakDrift 100
+campaign  missionary  random  win   0%  winMin@2x -  winYear -  lossDay 2743  lit 5.8  gifts 32.2  missions 0.0  events 50.2  peakDrift 100
+campaign  missionary  idle    win   0%  winMin@2x -  winYear -  lossDay 2191  lit 0.0  gifts 0.0  missions 0.0  events 41.4  peakDrift 100
+campaign  apostle     smart   win  55%  winMin@2x 10.8  winYear 2070  lossDay 3283  lit 13.1  gifts 33.3  missions 25.8  events 58.3  peakDrift 93
+campaign  apostle     casual  win   3%  winMin@2x 10.7  winYear 2068  lossDay 2915  lit 7.9  gifts 31.6  missions 0.0  events 53.6  peakDrift 100
+campaign  apostle     random  win   0%  winMin@2x -  winYear -  lossDay 2773  lit 4.4  gifts 32.2  missions 0.0  events 51.3  peakDrift 100
+campaign  apostle     idle    win   0%  winMin@2x -  winYear -  lossDay 2228  lit 0.0  gifts 0.0  missions 0.0  events 42.2  peakDrift 100

@@ -34,8 +34,9 @@ HOW IT PLAYS
 - Faith grows in lit regions and travels to their neighbours by land, sea and air.
 - Tap Grace Sparks to collect Grace.
 - Spend Grace on 42 gifts in three trees: Outreach, Mercy and Steadfast.
-- Send Regional Missions exactly where they are needed: Plant a Mission, a Local Mission Boost or a Persecution Shield. New missions and shields also ease Secular Drift.
+- Send Regional Missions exactly where they are needed: Plant a Mission, a Local Mission Boost, a Persecution Shield, Peace Envoys or Open Doors. New missions and shields also ease Secular Drift.
 - Watch the Secular Drift meter. If it fills, the mission is lost.
+- Face opposing forces rooted in history: Roman persecution, holy wars, schisms and an Iron Curtain that closes borders. Your choices raise or calm Opposition, and they have consequences.
 - Win by lighting every region of the world to your difficulty's target.
 
 14 REGIONS, 8 STARTING CITIES
@@ -46,14 +47,14 @@ MORE WAYS TO PLAY
 - Age of Renewal (2040): faith is everywhere but fading fast.
 - Three difficulties: Pilgrim, Missionary and Apostle.
 - 25 feasts of the Church year bring Grace, from Easter and Pentecost to St Patrick's Day.
-- 62 two-choice events, from the Council of Nicaea to the printing press and the smartphone, plus ranks and a Chronicle of every mission.
+- 84 two-choice events, from the Council of Nicaea to the printing press and the smartphone, plus ranks and a Chronicle of every mission.
 
 FREE TO START
 Play the Quick Modern Run and the first two eras of The Great Commission (AD 33 to 1900) free on Pilgrim and Missionary. One purchase, Full Mission Unlock, opens the Broadcast, Digital and Future Horizon eras of The Great Commission, the Age of Renewal and Apostle difficulty. No subscription and no adverts.
 
 MADE TO BE PLAYED ANYWHERE
 - A short tutorial teaches the basics in a minute.
-- Normal and double speed. A full Great Commission takes about 16 minutes.
+- Normal and double speed. A full Great Commission takes about 20 minutes.
 - Plays offline. No account, no advertising and no tracking.
 
 A game of hope, not conquest: you win hearts with mercy, Scripture and witness, never by force.

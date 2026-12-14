@@ -1,8 +1,10 @@
 /** Spread the Gospel two-choice events, matched to the five eras. Effect lines are generated from the effects so they always tell the truth. British English. */
 import type { EraId, RegionId } from './data';
-export interface EventEffect { grace?: number; drift?: number; faithAll?: number; faithTarget?: number; endPersecution?: boolean; spreadBuff?: number; buffDays?: number; reachNew?: boolean; persecute?: number; }
+export interface EventEffect { grace?: number; drift?: number; faithAll?: number; faithTarget?: number; endPersecution?: boolean; spreadBuff?: number; buffDays?: number; reachNew?: boolean; persecute?: number;
+  /** Opposition change (0-100 meter). */ tension?: number; /** Close the target's borders for N days. */ close?: number; /** Close these regions until a calendar year. */ closeRegions?: RegionId[]; closeUntil?: number;
+  /** Holy war in the target for N days. */ war?: number; /** Schism in the target for N days. */ schism?: number; /** Reopen these regions' borders. */ openRegions?: RegionId[]; /** Believers in closed regions organise an underground Church (closure hurts less). */ underground?: boolean; }
 export interface EventChoice { label: string; line: string; fx: EventEffect; }
-export interface EventDef { id: string; title: string; body: string; eras: EraId[]; year?: number; target?: 'poorest' | 'persecuted' | 'secular' | 'random'; region?: RegionId; a: EventChoice; b: EventChoice; }
+export interface EventDef { id: string; title: string; body: string; eras: EraId[]; year?: number; target?: 'poorest' | 'persecuted' | 'secular' | 'random' | 'hostile'; region?: RegionId; /** Opposing force card: drawn when Opposition boils over. */ push?: boolean; /** Which opposing force this is (shown on the card). */ force?: 'persecution' | 'border' | 'war' | 'schism'; a: EventChoice; b: EventChoice; }
 export function fxLine(fx: EventEffect): string {
   const p: string[] = []; const sg = (n: number) => (n > 0 ? '+' : '\u2212') + Math.abs(n);
   if (fx.grace) p.push(sg(fx.grace) + ' Grace');
@@ -12,7 +14,14 @@ export function fxLine(fx: EventEffect): string {
   if (fx.reachNew) p.push('reaches a new region');
   if (fx.endPersecution) p.push('persecution ends there');
   if (fx.persecute) p.push('persecution there');
+  if (fx.closeRegions) p.push('borders close' + (fx.closeUntil ? ' until ' + fx.closeUntil : ''));
+  else if (fx.close) p.push('border closes there');
+  if (fx.underground) p.push('underground Church');
+  if (fx.openRegions) p.push('borders reopen');
+  if (fx.war) p.push('holy war there');
+  if (fx.schism) p.push('schism there');
   if (fx.drift) p.push('Drift ' + sg(fx.drift));
+  if (fx.tension) p.push('Opposition ' + sg(fx.tension));
   return p.join(' \u00b7 ') || 'No change';
 }
 const ALL: EraId[] = ['early', 'christendom', 'broadcast', 'digital', 'future'];
@@ -21,6 +30,31 @@ const MOD: EraId[] = ['digital', 'future'];
 type Opt = Omit<EventDef, 'id' | 'title' | 'body' | 'eras' | 'a' | 'b'>;
 const ev = (id: string, title: string, body: string, eras: EraId[], o: Opt, a: [string, EventEffect], b: [string, EventEffect]): EventDef => ({ id, title, body, eras, ...o, a: { label: a[0], line: fxLine(a[1]), fx: a[1] }, b: { label: b[0], line: fxLine(b[1]), fx: b[1] } });
 export const EVENTS: EventDef[] = [
+
+  // Opposing forces (build 6): historic pushback anchored to its year, each with a real consequence
+  ev('decius', 'Certificates of Sacrifice', 'Emperor Decius orders every citizen of {region} to sacrifice to the gods and carry a certificate.', ['early'], { year: 250, region: 'westernEurope', force: 'persecution' }, ['Refuse together, openly', { persecute: 150, faithTarget: 0.02, tension: 10 }], ['Welcome back those who gave in', { grace: -4, faithAll: -0.005, tension: -8 }]),
+  ev('diocletian', 'The Great Persecution', 'Emperor Diocletian orders churches destroyed and Scriptures burned across {region}.', ['early'], { year: 303, region: 'mena', force: 'persecution' }, ['Stand firm in the open', { persecute: 180, faithAll: 0.01, tension: 12 }], ['Hide the Scriptures and wait', { persecute: 70, close: 140, tension: -10 }]),
+  ev('schism1054', 'The Great Schism', 'Rome and Constantinople exchange excommunications. Christians of East and West drift apart.', ['christendom'], { year: 1054, region: 'easternEurope', force: 'schism' }, ['Send envoys to seek unity', { grace: -7, schism: 120, tension: -6 }], ['Let each side go its own way', { schism: 380, faithTarget: -0.03, tension: 8 }]),
+  ev('crusade', 'A Call to Holy War', 'Armies prepare to march on {region} in the name of the Cross. Pilgrims fear the bloodshed.', ['christendom'], { year: 1095, region: 'mena', force: 'war' }, ['Bless the armies', { grace: 6, war: 380, tension: 25, drift: 3 }], ['Send pilgrims of peace instead', { grace: -5, faithTarget: 0.02, tension: -12 }]),
+  ev('warsreligion', 'Wars of Religion', 'Christians take up arms against each other across {region}.', ['christendom'], { year: 1562, region: 'westernEurope', force: 'schism' }, ['Plead for peace and tolerance', { grace: -6, schism: 120, tension: -10 }], ['Back the strongest prince', { grace: 5, war: 220, schism: 260, tension: 15 }]),
+  ev('sakoku', 'Japan Closes Its Doors', 'The shogun bans the faith in {region} and expels missionaries. Hidden Christians keep praying in secret.', ['christendom'], { year: 1614, region: 'eastAsia', force: 'border' }, ['Keep the hidden Christians in prayer', { close: 420, underground: true, tension: -8 }], ['Send more missionaries anyway', { close: 260, persecute: 240, tension: 15 }]),
+  ev('ironcurtain', 'An Iron Curtain Falls', 'Atheist regimes seal the borders from the Baltic to the Pacific and close churches.', ['broadcast'], { year: 1947, region: 'easternEurope', force: 'border' }, ['Support the underground Church', { grace: -8, closeRegions: ['easternEurope', 'northAsia'], closeUntil: 1989, underground: true, tension: 6 }], ['Keep a low profile and pray', { closeRegions: ['easternEurope', 'northAsia'], closeUntil: 1989, persecute: 200, tension: -10 }]),
+  ev('bamboo', 'A Bamboo Curtain', 'A new regime expels every missionary and closes {region} to the outside world.', ['broadcast'], { year: 1949, region: 'eastAsia', force: 'border' }, ['Support the underground Church', { grace: -6, closeRegions: ['eastAsia'], closeUntil: 1979, underground: true, tension: 6 }], ['Wait and pray', { closeRegions: ['eastAsia'], closeUntil: 1979, persecute: 160, tension: -8 }]),
+  ev('wallfalls', 'The Wall Comes Down', 'Borders open across Eastern Europe. Church bells ring out again.', ['broadcast'], { year: 1989, region: 'easternEurope' }, ['Send missionaries through the open door', { grace: -5, openRegions: ['easternEurope', 'northAsia'], faithTarget: 0.06, tension: 4 }], ['Rebuild parishes quietly', { grace: 6, openRegions: ['easternEurope', 'northAsia'], tension: -6 }]),
+  ev('firewall', 'A Great Firewall', 'Websites and apps about the faith are blocked across {region}.', ['digital'], { year: 2003, region: 'eastAsia', force: 'border' }, ['Find quiet workarounds', { grace: -6, tension: 6 }], ['Accept the limits for now', { close: 200, tension: -6 }]),
+  ev('uprooted', 'Ancient Communities Uprooted', 'War drives Christians in {region} from homelands they have known since the Apostles.', ['digital'], { year: 2014, region: 'mena', force: 'war' }, ['Shelter the displaced', { grace: -8, war: 100, faithTarget: 0.02, tension: -8 }], ['Speak out on the world stage', { war: 260, drift: -2, tension: 10 }]),
+  ev('watched', 'Faith Under Watch', 'Cameras in {region} log every church visit and flag the faithful.', ['future'], { year: 2045, region: 'northAsia', force: 'border' }, ['Gather in hidden networks', { grace: -8, underground: true, close: 150, tension: 4 }], ['Comply in public', { close: 260, faithTarget: -0.03, tension: -8 }]),
+  // Opposing forces drawn when Opposition boils over (targets the hostile regions you have reached)
+  ev('governor', "A Governor's Edict", 'The governor of {region} orders the Christians to sacrifice or face prison.', ['early'], { push: true, target: 'hostile', force: 'persecution' }, ['Pay the fines and keep worshipping', { grace: -6, tension: -12 }], ['Defy the order', { persecute: 150, faithTarget: 0.01, tension: 3 }]),
+  ev('dispute', 'A Bitter Dispute', 'Rival teachers in {region} split the faithful over who Christ is.', ['early', 'christendom'], { push: true, target: 'hostile', force: 'schism' }, ['Call a council to settle it', { grace: -6, tension: -8 }], ['Leave it to the local bishops', { schism: 240 }]),
+  ev('frontier', 'War on the Frontier', 'Rival empires clash in {region}. Pilgrim roads are cut.', ['christendom'], { push: true, target: 'hostile', force: 'war' }, ['Send peacemakers', { grace: -7, tension: -12 }], ['Let the rulers fight it out', { war: 220, drift: 2 }]),
+  ev('expelled', 'Missionaries Expelled', 'The ruler of {region} expels foreign missionaries and closes the ports.', ['christendom'], { push: true, target: 'hostile', force: 'border' }, ['Win the ruler over with gifts and learning', { grace: -7, tension: -10 }], ['Stay on in secret', { close: 220, persecute: 120 }]),
+  ev('sealed', 'Borders Sealed', 'The regime in {region} expels missionaries and seals the border.', ['broadcast'], { push: true, target: 'hostile', force: 'border' }, ['Quiet diplomacy', { grace: -8, tension: -12 }], ['Defy the ban openly', { close: 260, persecute: 140, tension: 4 }]),
+  ev('stateatheism', 'State Atheism Campaign', 'Posters and broadcasts in {region} mock believers and shut the seminaries.', ['broadcast'], { push: true, target: 'hostile', force: 'persecution' }, ['Answer with radio and charity', { grace: -6, tension: -8, drift: -2 }], ['Lie low', { faithTarget: -0.04, close: 140 }]),
+  ev('onlinecrackdown', 'Online Crackdown', 'Authorities in {region} arrest bloggers and delete parish pages.', ['digital'], { push: true, target: 'hostile', force: 'border' }, ['Campaign for religious freedom', { grace: -7, tension: -12 }], ['Go quiet online', { close: 180, faithTarget: -0.02 }]),
+  ev('militias', 'Churches Under Attack', 'Militias in {region} attack churches and villages.', ['digital', 'future'], { push: true, target: 'hostile', force: 'war' }, ['Fund peace and rebuilding', { grace: -8, faithTarget: 0.01, tension: -10 }], ['Withdraw the missionaries', { war: 200, tension: -4 }]),
+  ev('watchlist', 'Believers on a Watchlist', '{region} adds churchgoers to a state watchlist.', ['future'], { push: true, target: 'hostile', force: 'border' }, ['Build hidden networks', { grace: -8, tension: -10 }], ['Comply in public', { close: 200, faithTarget: -0.03 }]),
+  ev('waterwars', 'Water Wars', 'Fighting over water spreads across {region}. Both sides claim God is with them.', ['future'], { push: true, target: 'hostile', force: 'war' }, ['Lead the peace talks', { grace: -8, tension: -12, drift: -2 }], ['Stay out of it', { war: 200 }]),
   // Any era
   ev('famine', 'Famine Relief Opportunity', 'Drought has struck {region}. Parishes ask whether to send help.', ALL, { target: 'poorest' }, ['Send relief', { grace: -6, faithTarget: 0.06, drift: -4 }], ['Pray and wait', { grace: 2 }]),
   ev('persecution', 'Faithful Under Pressure', 'Believers in {region} face arrests and closed churches.', ALL, { target: 'persecuted' }, ['Speak up for them', { grace: -6, endPersecution: true }], ['Quiet diplomacy', { faithTarget: -0.03, grace: 3 }]),

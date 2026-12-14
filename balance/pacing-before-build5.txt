@@ -1,0 +1,9 @@
+pilgrim     smart   win 100%  min@1x 15.0  idle 37%  allEra1Gifts 100% of runs at 62% through era 1  maxGap 133t (53s)  avgMaxGap 99t  pushbacks/run 5.0
+pilgrim     casual  win 100%  min@1x 16.9  idle 31%  allEra1Gifts 100% of runs at 50% through era 1  maxGap 112t (45s)  avgMaxGap 89t  pushbacks/run 3.7
+pilgrim     random  win 100%  min@1x 17.6  idle 48%  allEra1Gifts 100% of runs at 44% through era 1  maxGap 138t (55s)  avgMaxGap 112t  pushbacks/run 3.4
+missionary  smart   win  87%  min@1x 16.0  idle 32%  allEra1Gifts 100% of runs at 64% through era 1  maxGap 128t (51s)  avgMaxGap 100t  pushbacks/run 4.8
+missionary  casual  win  67%  min@1x 18.3  idle 30%  allEra1Gifts 100% of runs at 50% through era 1  maxGap 120t (48s)  avgMaxGap 95t  pushbacks/run 4.0
+missionary  random  win  30%  min@1x 18.8  idle 49%  allEra1Gifts 100% of runs at 44% through era 1  maxGap 137t (55s)  avgMaxGap 113t  pushbacks/run 3.8
+apostle     smart   win  87%  min@1x 17.1  idle 30%  allEra1Gifts 100% of runs at 63% through era 1  maxGap 133t (53s)  avgMaxGap 100t  pushbacks/run 5.5
+apostle     casual  win  73%  min@1x 19.1  idle 32%  allEra1Gifts 100% of runs at 50% through era 1  maxGap 136t (54s)  avgMaxGap 109t  pushbacks/run 4.3
+apostle     random  win  10%  min@1x 19.3  idle 49%  allEra1Gifts 100% of runs at 44% through era 1  maxGap 139t (56s)  avgMaxGap 118t  pushbacks/run 3.7

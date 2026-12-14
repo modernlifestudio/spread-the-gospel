@@ -37,9 +37,9 @@ export interface GiftDef { id: string; tree: TreeId; era: EraId; name: string; c
 const G = (id: string, tree: TreeId, era: EraId, name: string, cost: number, requires: string[], line: string, mods: Partial<Mods>, driftNow?: number): GiftDef => ({ id, tree, era, name, cost, requires, line, mods, driftNow });
 export const GIFTS: GiftDef[] = [
   // Outreach (16): how faith spreads
-  G('roads', 'outreach', 'early', 'Footpaths & Roman Roads', 5, [], 'Overland routes open up and faith spreads 10% faster.', { land: 0.004, spread: 0.1 }),
-  G('letters', 'outreach', 'early', 'Apostolic Letters', 6, ['roads'], 'Letters passed hand to hand: spread +20%, doubt resisted.', { spread: 0.2, secRes: 0.03 }),
-  G('housechurch', 'outreach', 'early', 'House Churches', 7, ['roads'], 'Small communities: spread +15%, extra Grace, faith holds firmer.', { spread: 0.15, graceIncome: 0.03, keep: 0.05 }),
+  G('roads', 'outreach', 'early', 'Footpaths & Roman Roads', 9, [], 'Overland routes open up and faith spreads 10% faster.', { land: 0.004, spread: 0.1 }),
+  G('letters', 'outreach', 'early', 'Apostolic Letters', 10, ['roads'], 'Letters passed hand to hand: spread +20%, doubt resisted.', { spread: 0.2, secRes: 0.03 }),
+  G('housechurch', 'outreach', 'early', 'House Churches', 11, ['roads'], 'Small communities: spread +15%, extra Grace, faith holds firmer.', { spread: 0.15, graceIncome: 0.03, keep: 0.05 }),
   G('printing', 'outreach', 'christendom', 'Printing Press', 10, ['letters'], 'Books for everyone: spread +25% and doubt resisted.', { spread: 0.25, secRes: 0.05 }),
   G('ocean', 'outreach', 'christendom', 'Ocean Missions', 10, ['roads'], 'Ships cross the oceans: opens the Americas and Oceania by sea.', { sea: 0.006, oceanic: 1 }),
   G('vernacular', 'outreach', 'christendom', 'Vernacular Bibles', 11, ['printing'], 'Scripture in every tongue: spread +15%, poorer regions +10%.', { spread: 0.15, poor: 0.1, land: 0.003 }),
@@ -54,9 +54,9 @@ export const GIFTS: GiftDef[] = [
   G('holo', 'outreach', 'future', 'Holographic Sanctuaries', 20, ['livestream'], 'Pilgrimage from home: spread +25%, wealthy regions +15%.', { spread: 0.25, rich: 0.15 }),
   G('neural', 'outreach', 'future', 'Neural Prayer Links', 22, ['mobile'], 'Guided silent prayer: doubt resisted, Drift slows 6%, spread +10%.', { secRes: 0.08, driftSlow: 0.06, spread: 0.1 }),
   // Works of Mercy (14): deepening faith and winning hearts
-  G('desert', 'mercy', 'early', 'Desert Monastics', 5, [], 'Hermits pray for the world: extra Grace, Sparks 20% more often.', { graceIncome: 0.03, sparkRate: 0.2 }),
-  G('almsgiving', 'mercy', 'early', 'Almsgiving & Deacons', 5, [], 'Poorer regions open up (+30%). Drift falls by 3.', { poor: 0.3 }, -3),
-  G('sacraments', 'mercy', 'early', 'Daily Prayer & Sacraments', 7, ['desert'], 'Extra Grace every day and every Spark is worth 1 more.', { graceIncome: 0.04, sparkValue: 1 }),
+  G('desert', 'mercy', 'early', 'Desert Monastics', 9, [], 'Hermits pray for the world: extra Grace, Sparks 20% more often.', { graceIncome: 0.03, sparkRate: 0.2 }),
+  G('almsgiving', 'mercy', 'early', 'Almsgiving & Deacons', 9, [], 'Poorer regions open up (+30%). Drift falls by 3.', { poor: 0.3 }, -3),
+  G('sacraments', 'mercy', 'early', 'Daily Prayer & Sacraments', 11, ['desert'], 'Extra Grace every day and every Spark is worth 1 more.', { graceIncome: 0.04, sparkValue: 1 }),
   G('abbeys', 'mercy', 'christendom', 'Abbeys & Scriptoria', 9, ['desert'], 'Spread +15% and Grace Sparks 25% more often.', { spread: 0.15, sparkRate: 0.25 }),
   G('manuscripts', 'mercy', 'christendom', 'Illuminated Manuscripts', 10, ['abbeys'], 'Beauty wins the wealthy (+15%) and resists doubt.', { rich: 0.15, secRes: 0.05 }),
   G('universities', 'mercy', 'christendom', 'Great Universities', 12, ['manuscripts'], 'Faith and reason: doubt resisted (+10%), Drift slows 5%.', { secRes: 0.1, driftSlow: 0.05 }),
@@ -69,9 +69,9 @@ export const GIFTS: GiftDef[] = [
   G('microgrids', 'mercy', 'future', 'Solar Parish Microgrids', 18, ['relief'], 'Light and power for poorer regions (+25%) and extra Grace.', { poor: 0.25, graceIncome: 0.04 }),
   G('corridors', 'mercy', 'future', 'Orbital Relief Corridors', 19, ['relief'], 'Aid anywhere within hours: Drift falls by 5 and slows 6%.', { poor: 0.15, driftSlow: 0.06 }, -5),
   // Steadfastness (12): overcoming resistance
-  G('catacombs', 'steadfast', 'early', 'Catacombs', 5, [], 'Faith survives underground: persecution 30% weaker.', { persRes: 0.3 }),
-  G('martyrs', 'steadfast', 'early', "Early Martyrs' Witness", 8, ['catacombs'], 'Courage inspires: persecution 20% weaker, spread +10%.', { persRes: 0.2, spread: 0.1 }),
-  G('councils', 'steadfast', 'early', 'Councils & Creeds', 6, [], 'Clear teaching: doubt resisted (+10%) and Drift falls by 3.', { secRes: 0.1 }, -3),
+  G('catacombs', 'steadfast', 'early', 'Catacombs', 9, [], 'Faith survives underground: persecution 30% weaker.', { persRes: 0.3 }),
+  G('martyrs', 'steadfast', 'early', "Early Martyrs' Witness", 12, ['catacombs'], 'Courage inspires: persecution 20% weaker, spread +10%.', { persRes: 0.2, spread: 0.1 }),
+  G('councils', 'steadfast', 'early', 'Councils & Creeds', 10, [], 'Clear teaching: doubt resisted (+10%) and Drift falls by 3.', { secRes: 0.1 }, -3),
   G('apologetics', 'steadfast', 'christendom', 'Apologetics & Scholarship', 9, ['councils'], 'Reasoned answers: doubt resisted everywhere (+12%).', { secRes: 0.12 }),
   G('inculturation', 'steadfast', 'christendom', 'Cultural Inculturation', 11, ['councils'], 'At home in every culture: spread +15%, poorer regions +15%.', { spread: 0.15, poor: 0.15, secRes: 0.04 }),
   G('dialogue', 'steadfast', 'broadcast', 'Interfaith Dialogue', 10, ['apologetics'], 'Persecution waves are rarer and 20% weaker.', { persRes: 0.2 }),
@@ -112,10 +112,11 @@ export const SCENARIOS: ScenarioDef[] = [
 export const SCENARIO_BY_ID = Object.fromEntries(SCENARIOS.map((s) => [s.id, s])) as Record<ScenarioId, ScenarioDef>;
 
 export type Difficulty = 'pilgrim' | 'missionary' | 'apostle';
-export const DIFFICULTIES: { id: Difficulty; name: string; line: string; target: number; driftMult: number; growth: number }[] = [
-  { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 0.8, growth: 1.12 },
-  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.18, growth: 1 },
-  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Part of the Full Mission Unlock.', target: 0.66, driftMult: 1.15, growth: 0.95 },
+/** tension = how hard opposing forces push back (Opposition build-up). Build 6 made every level harder. */
+export const DIFFICULTIES: { id: Difficulty; name: string; line: string; target: number; driftMult: number; growth: number; tension: number }[] = [
+  { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 1.0, growth: 1.05, tension: 0.8 },
+  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.22, growth: 0.97, tension: 1 },
+  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Part of the Full Mission Unlock.', target: 0.66, driftMult: 1.2, growth: 0.92, tension: 1.2 },
 ];
 
 /** Regional Missions: targeted actions on a single region. */
@@ -123,6 +124,8 @@ export const MISSIONS = {
   plant: { name: 'Plant a Mission', base: 7, line: 'Send missionaries to reach this region now. A new community eases Secular Drift.' },
   boost: { name: 'Local Mission Boost', base: 6, days: 90, amount: 0.9, line: 'Faith grows 90% faster here for 90 days.' },
   shield: { name: 'Persecution Shield', base: 6, days: 150, line: 'Ends persecution here, protects it for 150 days and eases Secular Drift.' },
+  peace: { name: 'Peace Envoys', base: 6, line: 'Calms Opposition worldwide and ends any holy war or schism here.' },
+  open: { name: 'Open Doors', base: 12, line: 'Patient diplomacy reopens this closed border. Rulers notice: Opposition rises a little.' },
 } as const;
 export type MissionId = keyof typeof MISSIONS;
 

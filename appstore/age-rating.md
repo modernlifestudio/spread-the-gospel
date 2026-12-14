@@ -28,3 +28,5 @@ Recommended result: 4+ (all regions). Answers reflect the build 1.0.0 (5) conten
 | Made for Kids | No (general audience; do not select the Kids category) |
 
 Judgement call to flag: some events and feasts mention persecution and martyrs in text only (for example "Persecution wave: believers meet in secret", the Uganda Martyrs feast). There is no depiction of violence, so "None" is the honest answer for violence. If Apple's reviewer disagrees, the fallback answer is "Infrequent or mild: Mature or suggestive themes", which still rates 9+.
+
+Build 6 note: the new opposing-force events mention holy war, wars of religion, militias attacking churches and closed borders, in text only (for example "A Call to Holy War", "Churches Under Attack"). There is still no depiction of violence, so the answers above should stand, but this is a judgement call for the person completing the questionnaire: if in doubt, answer "Infrequent/Mild" for Realistic Violence.
