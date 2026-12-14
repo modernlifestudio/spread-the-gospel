@@ -24,7 +24,7 @@ Rebuild: npx expo export --platform web --output-dir dist-web; serve it; npx tsx
 | Check | Result |
 |---|---|
 | 2.1 Completeness | Full game, no placeholders. Paywall shows StoreKit's localised price on device; falls back to "Unlock Full Mission" if the store is unreachable. |
-| 2.3 Accurate metadata | Copy matches build 6: 5 eras, 42 gifts (16/14/12), 8 cities (4 ancient for The Great Commission), 14 regions, 84 events (incl. 22 opposing forces), 25 feasts, 3 modes, 3 difficulties, ~20 min campaign. Free/paid split stated exactly. "Neural Prayer Links" gift kept out of screenshots and copy. |
+| 2.3 Accurate metadata | Copy matches build 7: 5 eras, 57 gifts (16/14/12 plus 15 Paths), 8 cities (4 ancient for The Great Commission), 14 regions, 84 events (incl. 22 opposing forces), 25 feasts, 3 modes, 3 difficulties, ~20 min campaign. Free/paid split stated exactly. "Neural Prayer Links" gift kept out of screenshots and copy. |
 | 2.3.7 Screenshots/preview | Real captures of this build (web export of the same React Native code), no device frames or hands; captions only. |
 | 3.1.1 IAP | Non-consumable via StoreKit (react-native-iap 12.16.4, same as Pontifex and President Sim). Restore Purchase on the paywall and in Settings. Pending/Ask to Buy and interrupted transactions caught by purchaseUpdatedListener; transactions finished. |
 | 3.1.2 | Not a subscription, so no subscription disclosures needed. Terms of Use and Privacy Policy links on the paywall anyway (both HTTP 200). |

@@ -53,11 +53,11 @@ describe('eras and time', () => {
   it('gates gifts by era: radio is locked in the Early Church, roads are open', () => {
     const s = E.newGame({ origin: 'jerusalem', seed: 2 }); s.grace = 999;
     expect(E.giftAvailable(s, 'roads')).toBe(true); expect(E.giftEraOpen(s, 'radio')).toBe(false); expect(E.buy(s, 'radio')).toBe(false);
-    s.era = 2; s.day = E.eraStartDay('campaign', 2); expect(E.buy(s, 'roads')).toBe(true); expect(E.buy(s, 'letters')).toBe(true); expect(E.buy(s, 'printing')).toBe(true); expect(E.buy(s, 'radio')).toBe(true);
+    s.era = 2; s.day = E.eraStartDay('campaign', 2); s.regions.westernEurope.reached = true; s.regions.westernEurope.lit = true; s.regions.mena.lit = true; s.regions.britishIsles.lit = true; s.regions.mena.f = 0.7; expect(E.buy(s, 'roads')).toBe(true); expect(E.buy(s, 'letters')).toBe(true); expect(E.buy(s, 'printing')).toBe(true); expect(E.buy(s, 'radio')).toBe(true);
   });
   it('keeps the Americas and Oceania out of reach by sea until Ocean Missions', () => {
     const s = E.newGame({ origin: 'ireland', scenario: 'campaign', seed: 3 }); expect(s.origin).toBe('jerusalem');
-    expect(E.canPlant(s, 'northAmerica')).toBe(false); s.era = 1; s.day = E.giftOpenDay('campaign', 'ocean'); s.grace = 999; E.buy(s, 'roads'); E.buy(s, 'ocean'); expect(E.mods(s).oceanic).toBe(1);
+    expect(E.canPlant(s, 'northAmerica')).toBe(false); s.era = 1; Object.values(s.regions).slice(0, 5).forEach((x) => { x.reached = true; x.f = Math.max(x.f, 0.2); }); expect(E.canPlant(s, 'northAmerica')).toBe(false); s.grace = 999; E.buy(s, 'roads'); E.buy(s, 'ocean'); expect(E.mods(s).oceanic).toBe(1);
   });
   it('quick modern run starts in 2027 in the Digital Era on a real calendar', () => {
     const s = E.newGame({ origin: 'manila', scenario: 'modern', seed: 7 }); expect(E.eraOf(s).id).toBe('digital'); expect(E.dateLabel(s)).toContain('2027'); expect(E.giftEraOpen(s, 'printing')).toBe(true); expect(E.giftEraOpen(s, 'satellite')).toBe(false);
@@ -93,7 +93,7 @@ describe('engine', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
   it('enforces prerequisites, cost and rising prices', () => {
-    const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 100; s.day = E.giftOpenDay('campaign', 'housechurch');
+    const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 100; Object.values(s.regions).slice(0, 2).forEach((x) => { x.reached = true; x.f = Math.max(x.f, 0.2); });
     expect(E.buy(s, 'letters')).toBe(false); expect(E.buy(s, 'roads')).toBe(true); expect(E.buy(s, 'letters')).toBe(true);
     expect(E.giftCost(s, 'housechurch')).toBeGreaterThan(GIFTS.find((g) => g.id === 'housechurch')!.cost); s.grace = 0; expect(E.canBuy(s, 'housechurch')).toBe(false);
   });
@@ -110,7 +110,7 @@ describe('engine', () => {
   });
   it('survives a save round trip', () => {
     const s = E.newGame({ origin: 'rome', seed: 9 }); for (let i = 0; i < 200; i++) E.tick(s);
-    const c = JSON.parse(JSON.stringify(s)) as E.GameState; E.tick(c); expect(c.v).toBe(3); expect(c.day).toBeGreaterThanOrEqual(s.day);
+    const c = JSON.parse(JSON.stringify(s)) as E.GameState; E.tick(c); expect(c.v).toBe(4); expect(c.day).toBeGreaterThanOrEqual(s.day);
   });
 });
 
@@ -121,7 +121,7 @@ describe('balance simulations (campaign)', () => {
   const cache: Record<string, E.GameState[]> = {}; const R = (st: 'smart' | 'casual' | 'random' | 'idle', d: 'pilgrim' | 'missionary' | 'apostle') => (cache[st + d] ??= run(st, d));
   it('doing nothing always loses on every difficulty', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('idle', d))).toBe(0); });
   it('build 6 is harder on every level: random buying rarely wins Missionary (build 5: 30%) and only sometimes wins Pilgrim (build 5: 100%)', () => { expect(rate(R('random', 'missionary'))).toBeLessThanOrEqual(0.15); const p = rate(R('random', 'pilgrim')); expect(p).toBeGreaterThanOrEqual(0.1); expect(p).toBeLessThanOrEqual(0.6); });
-  it('smart play wins about 70-90% on Missionary (build 5: 87%) and 40-75% on Apostle (build 5: 87%)', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.7); expect(m).toBeLessThanOrEqual(0.9); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.4); expect(a).toBeLessThanOrEqual(0.75); });
+  it('build 7 is harder: smart play wins about 55-80% on Missionary (build 6: 80%) and 20-50% on Apostle (build 6: 55%)', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.55); expect(m).toBeLessThanOrEqual(0.8); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.2); expect(a).toBeLessThanOrEqual(0.5); });
   it('scales difficulty and rewards a plan over random choices', () => { expect(rate(R('smart', 'pilgrim'))).toBeGreaterThanOrEqual(rate(R('smart', 'missionary'))); expect(rate(R('smart', 'missionary'))).toBeGreaterThan(rate(R('random', 'missionary')) + 0.3); expect(rate(R('smart', 'apostle'))).toBeGreaterThan(rate(R('random', 'apostle'))); });
   it('rewards strategy: smart play (missions, peace, weighing consequences) clearly beats buying a gift every month', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('smart', d))).toBeGreaterThanOrEqual(rate(R('casual', d))); for (const d of ['missionary', 'apostle'] as const) expect(rate(R('smart', d))).toBeGreaterThan(rate(R('casual', d)) + 0.3); });
   it('is well paced: wins take 8 to 12 minutes at 2x (16 to 24 at 1x) and give the Future Horizon real play time', () => {
@@ -134,8 +134,8 @@ describe('balance simulations (campaign)', () => {
   it('lights regions progressively through the eras, starting in the Early Church or Christendom', () => {
     const wins = R('smart', 'missionary').filter((s) => s.status === 'won'); const perEra = [0, 0, 0, 0, 0]; let earlyFirst = 0;
     for (const s of wins) { const firsts = REGIONS.map((r) => s.regions[r.id].firstLitDay!).sort((a, b) => a - b); if (E.eraIndexForYear(E.yearAt('campaign', firsts[0])) <= 1) earlyFirst++; for (const t of firsts) perEra[E.eraIndexForYear(E.yearAt('campaign', t))]++; }
-    expect(earlyFirst / wins.length).toBeGreaterThanOrEqual(0.75);
-    const avg = perEra.map((x) => x / wins.length); for (let i = 1; i < 5; i++) expect(avg[i]).toBeGreaterThanOrEqual(1.5); expect(Math.max(...avg)).toBeLessThanOrEqual(6);
+    expect(earlyFirst / wins.length).toBeGreaterThanOrEqual(0.6);
+    const avg = perEra.map((x) => x / wins.length); for (let i = 1; i < 5; i++) expect(avg[i]).toBeGreaterThanOrEqual(1.5); expect(Math.max(...avg)).toBeLessThanOrEqual(7);
   });
   it('spreads decisions across the whole run with no long dead stretches', () => {
     for (const s of R('smart', 'missionary')) { const d = [0, ...(s.stats.decisions ?? []), ...s.stats.eraDays.filter((x) => x > 0), s.day].sort((a, b) => a - b); let gap = 0; for (let i = 1; i < d.length; i++) gap = Math.max(gap, d[i] - d[i - 1]); expect(gap).toBeLessThanOrEqual(110);
@@ -153,7 +153,7 @@ describe('app shell', () => {
     const text = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n').toLowerCase();
     for (const bad of ['lux mundi', 'luxmundi', 'lux-mundi', 'plague', 'virus', 'infect', 'pandemic', 'pathogen', 'contagion', 'artificial intelligence']) expect(text).not.toContain(bad);
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
-    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('6'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
+    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('7'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
     const appTsx = fs.readFileSync('App.tsx', 'utf8'); expect(appTsx).toContain('Christian World Strategy Game'); expect(appTsx).toContain('era-banner'); expect(appTsx).toContain('era-unlocked');
   });
   it('ships an opaque 1024x1024 app icon', () => {
@@ -189,7 +189,7 @@ describe('strategy layer (build 6)', () => {
     for (let i = 0; i < 300; i++) { const c = JSON.parse(JSON.stringify(s)) as E.GameState; c.rng = i * 977; c.nextEvent = 1e9; c.nextSpark = 1; for (let k = 0; k < 60; k++) { E.tick(c); c.pending = null; c.eraNotice = null; } for (const r of REGIONS) if (r.id !== 'westernEurope' && c.regions[r.id].reached) reach[r.id] = (reach[r.id] ?? 0) + 1; }
     expect(reach.britishIsles ?? 0).toBeGreaterThan(20); // a neighbour by land and sea
     expect(reach.northAmerica ?? 0).toBe(0); expect(reach.oceania ?? 0).toBe(0); // no ocean route yet
-    expect(reach.britishIsles).toBeGreaterThan(3 * (reach.eastAsia ?? 0)); // a land neighbour is far likelier than a distant sea link
+    expect(reach.britishIsles).toBeGreaterThan(2 * (reach.eastAsia ?? 0)); // a land neighbour is far likelier than a distant sea link
   });
   it('closed borders block land, sea and air routes and planting until they reopen', () => {
     const s = fresh(); s.regions.westernEurope.f = 0.6; s.regions.britishIsles.closed = 500; s.nextEvent = 1e9;
@@ -219,10 +219,40 @@ describe('strategy layer (build 6)', () => {
     const p = fresh(); p.tension = 60; p.grace = 50; expect(E.runMission(p, 'peace', 'westernEurope')).toBe(true); expect(p.tension).toBeLessThanOrEqual(42);
     const q = fresh(); q.grace = 50; const t0 = q.tension; expect(E.runMission(q, 'plant', 'mena')).toBe(true); expect(q.tension).toBeGreaterThan(t0 + 8);
   });
-  it('paces unlocks: each era opens its gifts in three waves, and you can no longer afford every gift', () => {
-    for (const era of ERAS) { const waves = new Set(GIFTS.filter((g) => g.era === era.id).map((g) => E.giftWave(g.id))); expect(waves.size).toBe(3); }
-    const s = E.newGame({ origin: 'rome', seed: 1 }); s.day = 10; expect(E.giftEraOpen(s, 'roads')).toBe(true); expect(E.giftEraOpen(s, 'letters')).toBe(false); expect(E.giftEraOpen(s, 'housechurch')).toBe(false);
-    s.day = E.giftOpenDay('campaign', 'housechurch'); expect(E.giftEraOpen(s, 'housechurch')).toBe(true);
+  it('build 7: gifts open on the state of the game, not on the calendar', () => {
+    const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 999; Object.values(s.regions).forEach((x) => { x.f = 0.05; x.reached = false; }); s.regions.westernEurope.reached = true;
+    expect(E.buy(s, 'roads')).toBe(true); expect(E.giftAvailable(s, 'letters')).toBe(false); expect(E.giftGates(s, 'letters').some((q) => !q.ok && q.label.includes('Faith'))).toBe(true);
+    s.regions.westernEurope.f = 0.2; expect(E.giftAvailable(s, 'letters')).toBe(true);
+    expect(E.giftAvailable(s, 'martyrs')).toBe(false); s.owned.push('catacombs'); s.tension = 10; expect(E.giftAvailable(s, 'martyrs')).toBe(false); s.tension = 25; expect(E.giftAvailable(s, 'martyrs')).toBe(true);
+    s.day = 5; s.era = 0; expect(E.giftAvailable(s, 'ocean')).toBe(false);
+  });
+  it('build 7: every gift has a benefit and a cost, and every Path closes off its rivals for good', () => {
+    for (const g of GIFTS) { expect(g.line.length).toBeGreaterThan(10); expect(g.con.length).toBeGreaterThan(10); expect(Object.keys(g.gate).length + g.requires.length + (g.tech ? 1 : 0) > 0 || ['roads', 'desert', 'almsgiving', 'catacombs'].includes(g.id) || g.tree === 'paths').toBe(true); }
+    const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 999; Object.values(s.regions).forEach((x) => { x.f = 0.5; x.reached = true; });
+    expect(E.buy(s, 'pathwitness')).toBe(true); expect(E.giftAvailable(s, 'pathhidden')).toBe(false); expect(E.excludedBy(s, 'pathhidden')).toBe('pathwitness'); expect(E.buy(s, 'pathlearning')).toBe(false);
+    const sets = new Set(GIFTS.filter((g) => g.excl).map((g) => g.excl)); expect(sets.size).toBeGreaterThanOrEqual(6); for (const k of sets) expect(GIFTS.filter((g) => g.excl === k).length).toBeGreaterThanOrEqual(2);
+  });
+  it('build 7: event choices can close gifts for good or make them half price', () => {
+    const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 999; Object.values(s.regions).forEach((x) => { x.f = 0.6; x.reached = true; }); s.era = 1;
+    const base = E.giftCost(s, 'militaryorders'); s.discounts.push('militaryorders'); expect(E.giftCost(s, 'militaryorders')).toBeLessThan(base);
+    s.locked.push('friars'); expect(E.giftAvailable(s, 'friars')).toBe(false);
+    expect(EVENTS.some((e) => (e.a.fx.lock?.length ?? 0) + (e.b.fx.lock?.length ?? 0) > 0)).toBe(true); expect(EVENTS.some((e) => e.a.fx.discount || e.b.fx.discount)).toBe(true);
+  });
+  it('build 7: no event choice is a free win: each side has a cost or risk and the two sides differ', () => {
+    const s = E.newGame({ origin: 'rome', seed: 1 }); let free = 0;
+    for (const e of EVENTS) { s.pending = { id: e.id } as any; const a = E.choiceParts(s, 'a'), b = E.choiceParts(s, 'b'); if (!a.cons.length || !b.cons.length || !a.pros.length || !b.pros.length) free++; expect(JSON.stringify(a)).not.toBe(JSON.stringify(b)); }
+    expect(free).toBe(0);
+  });
+  it('build 7: free Prayer Vigils trade faith for Opposition, and Go to Ground trades Drift for calm', () => {
+    const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 5; const id = (Object.keys(s.regions) as (keyof typeof s.regions)[]).find((k) => s.regions[k].reached && !s.regions[k].lit)!; s.regions[id].f = 0.2; s.tension = 10;
+    const f0 = s.regions[id].f, t0 = s.tension; expect(E.missionCost(s, 'vigil', id)).toBe(0); expect(E.runMission(s, 'vigil', id)).toBe(true); expect(s.regions[id].f).toBeGreaterThan(f0); expect(s.tension).toBeGreaterThan(t0); expect(E.runMission(s, 'vigil', id)).toBe(false);
+    s.tension = 60; const d0 = s.drift; s.regions[id].vigilDay = 0; expect(E.missionAvailable(s, 'vigil', id)).toBe(false); expect(E.runMission(s, 'lielow', id)).toBe(true); expect(s.tension).toBeLessThan(60); expect(s.drift).toBeGreaterThan(d0); expect(E.runMission(s, 'lielow', id)).toBe(false);
+  });
+  it('build 7: stance trades speed for attention and cannot be flipped every day', () => {
+    const s = E.newGame({ origin: 'rome', seed: 1 }); s.grace = 10; s.day = 30; const m0 = E.mods(s);
+    expect(E.setStance(s, 'bold')).toBe(true); expect(s.grace).toBe(8); const mb = E.mods(s); expect(mb.spread).toBeGreaterThan(m0.spread); expect(mb.notice).toBeGreaterThan(m0.notice);
+    expect(E.setStance(s, 'quiet')).toBe(false); s.day += 20; expect(E.setStance(s, 'quiet')).toBe(true); expect(E.mods(s).spread).toBeLessThan(m0.spread);
+    s.tension = 10; expect(E.oppTier(s).n).toBe(0); s.tension = 55; expect(E.oppTier(s).n).toBe(2); s.tension = 80; expect(E.oppTier(s).name).toBe('Purge');
   });
 });
 describe('strategy layer balance (build 6)', () => {

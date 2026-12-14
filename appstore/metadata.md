@@ -33,7 +33,7 @@ Each era brings new gifts and a new challenge, and the world changes around you 
 HOW IT PLAYS
 - Faith grows in lit regions and travels to their neighbours by land, sea and air.
 - Tap Grace Sparks to collect Grace.
-- Spend Grace on 42 gifts in three trees: Outreach, Mercy and Steadfast.
+- Spend Grace on 57 gifts in four trees: Outreach, Mercy, Steadfast and Paths. Gifts open when you earn them, each has a benefit and a cost, and choosing a Path closes off its rivals for good.
 - Send Regional Missions exactly where they are needed: Plant a Mission, a Local Mission Boost, a Persecution Shield, Peace Envoys or Open Doors. New missions and shields also ease Secular Drift.
 - Watch the Secular Drift meter. If it fills, the mission is lost.
 - Face opposing forces rooted in history: Roman persecution, holy wars, schisms and an Iron Curtain that closes borders. Your choices raise or calm Opposition, and they have consequences.

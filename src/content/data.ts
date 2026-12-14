@@ -1,5 +1,5 @@
 /** Spread the Gospel content: regions, eras, gifts (upgrades), origins, scenarios, feasts and missions. Events live in events.ts. British English. */
-export type TreeId = 'outreach' | 'mercy' | 'steadfast';
+export type TreeId = 'outreach' | 'mercy' | 'steadfast' | 'paths';
 export type RegionId = 'westernEurope' | 'britishIsles' | 'northernEurope' | 'easternEurope' | 'northAmerica' | 'centralAmerica' | 'southAmerica' | 'subSaharanAfrica' | 'mena' | 'southAsia' | 'eastAsia' | 'southeastAsia' | 'oceania' | 'northAsia';
 export interface RegionDef { id: RegionId; newWorld?: boolean; name: string; short: string; pop: number; secular: number; wealth: number; hostility: number; sea: boolean; air: boolean; neighbours: RegionId[]; patron: string; }
 export const REGIONS: RegionDef[] = [
@@ -31,62 +31,83 @@ export const ERAS: EraDef[] = [
 ];
 export const ERA_IDX: Record<EraId, number> = { early: 0, christendom: 1, broadcast: 2, digital: 3, future: 4 };
 
-export interface Mods { spread: number; land: number; sea: number; air: number; digital: number; oceanic: number; poor: number; rich: number; secRes: number; persRes: number; driftSlow: number; keep: number; sparkRate: number; sparkValue: number; graceIncome: number; }
-export const BASE_MODS: Mods = { spread: 1, land: 0.004, sea: 0.0012, air: 0, digital: 0, oceanic: 0, poor: 0, rich: 0, secRes: 0, persRes: 0, driftSlow: 0, keep: 0, sparkRate: 0, sparkValue: 0, graceIncome: 0 };
-export interface GiftDef { id: string; tree: TreeId; era: EraId; name: string; cost: number; requires: string[]; line: string; mods: Partial<Mods>; driftNow?: number; }
-const G = (id: string, tree: TreeId, era: EraId, name: string, cost: number, requires: string[], line: string, mods: Partial<Mods>, driftNow?: number): GiftDef => ({ id, tree, era, name, cost, requires, line, mods, driftNow });
+/** notice = how fast Opposition builds (+0.2 = 20% faster); calm = how fast it settles; schismRisk = chance of schism; pierce = share of a closed border that broadcasts and hidden networks get through. */
+export interface Mods { spread: number; land: number; sea: number; air: number; digital: number; oceanic: number; poor: number; rich: number; secRes: number; persRes: number; driftSlow: number; keep: number; sparkRate: number; sparkValue: number; graceIncome: number; notice: number; calm: number; schismRisk: number; pierce: number; }
+export const BASE_MODS: Mods = { spread: 1, land: 0.004, sea: 0.0012, air: 0, digital: 0, oceanic: 0, poor: 0, rich: 0, secRes: 0, persRes: 0, driftSlow: 0, keep: 0, sparkRate: 0, sparkValue: 0, graceIncome: 0, notice: 0, calm: 0, schismRisk: 0, pierce: 0 };
+/** Unlock conditions read from the state of the world, not the calendar. */
+export interface Gate { anyFaith?: number; avgFaith?: number; lit?: number; reached?: number; oppAbove?: number; oppBelow?: number; }
+/** era = where it sits in the tree; tech gifts also need their invention (the era to have begun). excl = choose one per group. */
+export interface GiftDef { id: string; tree: TreeId; era: EraId; name: string; cost: number; requires: string[]; gate: Gate; line: string; con: string; mods: Partial<Mods>; driftNow?: number; excl?: string; tech?: boolean; }
+const G = (id: string, tree: TreeId, era: EraId, name: string, cost: number, requires: string[], gate: Gate, line: string, con: string, mods: Partial<Mods>, x: { driftNow?: number; excl?: string; tech?: boolean } = {}): GiftDef => ({ id, tree, era, name, cost, requires, gate, line, con, mods, ...x });
 export const GIFTS: GiftDef[] = [
   // Outreach (16): how faith spreads
-  G('roads', 'outreach', 'early', 'Footpaths & Roman Roads', 9, [], 'Overland routes open up and faith spreads 10% faster.', { land: 0.004, spread: 0.1 }),
-  G('letters', 'outreach', 'early', 'Apostolic Letters', 10, ['roads'], 'Letters passed hand to hand: spread +20%, doubt resisted.', { spread: 0.2, secRes: 0.03 }),
-  G('housechurch', 'outreach', 'early', 'House Churches', 11, ['roads'], 'Small communities: spread +15%, extra Grace, faith holds firmer.', { spread: 0.15, graceIncome: 0.03, keep: 0.05 }),
-  G('printing', 'outreach', 'christendom', 'Printing Press', 10, ['letters'], 'Books for everyone: spread +25% and doubt resisted.', { spread: 0.25, secRes: 0.05 }),
-  G('ocean', 'outreach', 'christendom', 'Ocean Missions', 10, ['roads'], 'Ships cross the oceans: opens the Americas and Oceania by sea.', { sea: 0.006, oceanic: 1 }),
-  G('vernacular', 'outreach', 'christendom', 'Vernacular Bibles', 11, ['printing'], 'Scripture in every tongue: spread +15%, poorer regions +10%.', { spread: 0.15, poor: 0.1, land: 0.003 }),
-  G('radio', 'outreach', 'broadcast', 'Catholic Radio', 12, ['printing'], 'Broadcasts reach every region and wealthy homes listen.', { digital: 0.003, rich: 0.12 }),
-  G('television', 'outreach', 'broadcast', 'Television Broadcasts', 14, ['radio'], 'Mass on screen: spread +20% and wealthy regions +15%.', { spread: 0.2, rich: 0.15 }),
-  G('aviation', 'outreach', 'broadcast', 'Global Aviation & Papal Journeys', 13, ['ocean'], 'Flights link every airport region to the mission.', { air: 0.006 }),
-  G('wyd', 'outreach', 'broadcast', 'World Youth Days', 15, ['housechurch'], 'Young pilgrims gather: spread +25% and fly faith home.', { spread: 0.25, air: 0.002 }),
-  G('web', 'outreach', 'digital', 'Internet & Web Evangelisation', 16, ['radio'], 'Online missions reach everywhere; wealthy regions +20%.', { digital: 0.005, rich: 0.2, secRes: 0.04 }),
-  G('mobile', 'outreach', 'digital', 'Mobile Prayer Apps', 17, ['web'], 'Prayer in every pocket: spread +20%, Sparks 25% more often.', { spread: 0.2, sparkRate: 0.25 }),
-  G('livestream', 'outreach', 'digital', 'Global Livestreams', 17, ['television'], 'Every Mass online: spread +15% and faith holds firmer.', { spread: 0.15, keep: 0.1 }),
-  G('satellite', 'outreach', 'future', 'Global Satellite Mesh', 20, ['web'], 'Reaches remote and restricted regions directly; persecution weaker.', { digital: 0.006, persRes: 0.15 }),
-  G('holo', 'outreach', 'future', 'Holographic Sanctuaries', 20, ['livestream'], 'Pilgrimage from home: spread +25%, wealthy regions +15%.', { spread: 0.25, rich: 0.15 }),
-  G('neural', 'outreach', 'future', 'Neural Prayer Links', 22, ['mobile'], 'Guided silent prayer: doubt resisted, Drift slows 6%, spread +10%.', { secRes: 0.08, driftSlow: 0.06, spread: 0.1 }),
+  G('roads', 'outreach', 'early', 'Footpaths & Roman Roads', 9, [], {}, 'Overland routes open: land spread up, faith spreads 10% faster.', 'Roads carry soldiers too: Opposition builds 10% faster.', { land: 0.004, spread: 0.1, notice: 0.1 }),
+  G('letters', 'outreach', 'early', 'Apostolic Letters', 10, ['roads'], { anyFaith: 0.1 }, 'Letters passed hand to hand: spread +20%, doubt resisted.', 'Couriers cost Grace: income falls a little.', { spread: 0.2, secRes: 0.03, graceIncome: -0.01 }),
+  G('housechurch', 'outreach', 'early', 'House Churches', 11, ['roads'], { reached: 2 }, 'Small communities: spread +15%, extra Grace, faith holds firmer.', 'Easy for informers to find: persecution 10% stronger.', { spread: 0.15, graceIncome: 0.03, keep: 0.05, persRes: -0.1 }),
+  G('printing', 'outreach', 'christendom', 'Printing Press', 10, ['letters'], { lit: 1 }, 'Books for everyone: spread +25% and doubt resisted.', 'Pamphlet wars: schisms 25% more likely.', { spread: 0.25, secRes: 0.05, schismRisk: 0.25 }, { tech: true }),
+  G('ocean', 'outreach', 'christendom', 'Ocean Missions', 10, ['roads'], { reached: 5 }, 'Ships cross the oceans: opens the Americas and Oceania by sea.', 'Fleets are costly: Grace income falls.', { sea: 0.006, oceanic: 1, graceIncome: -0.02 }, { tech: true }),
+  G('vernacular', 'outreach', 'christendom', 'Vernacular Bibles', 11, ['printing'], { anyFaith: 0.35 }, 'Scripture in every tongue: spread +15%, poorer regions +10%.', 'Everyone reads it their own way: schisms 25% more likely.', { spread: 0.15, poor: 0.1, land: 0.003, schismRisk: 0.25 }),
+  G('radio', 'outreach', 'broadcast', 'Catholic Radio', 12, ['printing'], { lit: 3 }, 'Broadcasts reach every region, even behind closed borders, and wealthy homes listen.', 'On the air for all to hear: Opposition builds 15% faster.', { digital: 0.003, rich: 0.12, pierce: 0.3, notice: 0.15 }, { tech: true }),
+  G('television', 'outreach', 'broadcast', 'Television Broadcasts', 14, ['radio'], { avgFaith: 0.25 }, 'Mass on screen: spread +20% and wealthy regions +15%.', 'Viewers, not disciples: faith slips 5% faster; Opposition builds 10% faster.', { spread: 0.2, rich: 0.15, keep: -0.05, notice: 0.1 }, { tech: true }),
+  G('aviation', 'outreach', 'broadcast', 'Global Aviation & Papal Journeys', 13, ['ocean'], { reached: 8 }, 'Flights link every airport region to the mission.', 'Air fares drain Grace income.', { air: 0.006, graceIncome: -0.02 }, { tech: true }),
+  G('wyd', 'outreach', 'broadcast', 'World Youth Days', 15, ['housechurch'], { lit: 5 }, 'Young pilgrims gather: spread +25% and fly faith home.', 'Huge crowds draw attention: Opposition builds 20% faster.', { spread: 0.25, air: 0.002, notice: 0.2 }),
+  G('web', 'outreach', 'digital', 'Internet & Web Evangelisation', 16, ['radio'], { lit: 6 }, 'Online missions reach everywhere, through closed borders; wealthy regions +20%.', 'Everything is searchable: Opposition builds 15% faster.', { digital: 0.005, rich: 0.2, secRes: 0.04, pierce: 0.3, notice: 0.15 }, { tech: true }),
+  G('mobile', 'outreach', 'digital', 'Mobile Prayer Apps', 17, ['web'], { reached: 12 }, 'Prayer in every pocket: spread +20%, Sparks 25% more often.', 'Distraction is one tap away: faith slips 5% faster.', { spread: 0.2, sparkRate: 0.25, keep: -0.05 }, { tech: true }),
+  G('livestream', 'outreach', 'digital', 'Global Livestreams', 17, ['television'], { avgFaith: 0.35 }, 'Every Mass online: spread +15% and faith holds firmer.', 'Servers and crews cost Grace income.', { spread: 0.15, keep: 0.1, graceIncome: -0.02 }, { tech: true }),
+  G('satellite', 'outreach', 'future', 'Global Satellite Mesh', 20, ['web'], { lit: 8 }, 'Reaches remote and restricted regions directly; persecution weaker.', 'Regimes jam and hunt receivers: Opposition builds 20% faster.', { digital: 0.006, persRes: 0.15, pierce: 0.4, notice: 0.2 }, { tech: true }),
+  G('holo', 'outreach', 'future', 'Holographic Sanctuaries', 20, ['livestream'], { lit: 9 }, 'Pilgrimage from home: spread +25%, wealthy regions +15%.', 'Spectacle over substance: faith slips 8% faster.', { spread: 0.25, rich: 0.15, keep: -0.08 }, { tech: true }),
+  G('neural', 'outreach', 'future', 'Neural Prayer Links', 22, ['mobile'], { avgFaith: 0.45 }, 'Guided silent prayer: doubt resisted, Drift slows 6%, spread +10%.', 'Alarms privacy campaigners: Opposition builds 15% faster.', { secRes: 0.08, driftSlow: 0.06, spread: 0.1, notice: 0.15 }, { tech: true }),
   // Works of Mercy (14): deepening faith and winning hearts
-  G('desert', 'mercy', 'early', 'Desert Monastics', 9, [], 'Hermits pray for the world: extra Grace, Sparks 20% more often.', { graceIncome: 0.03, sparkRate: 0.2 }),
-  G('almsgiving', 'mercy', 'early', 'Almsgiving & Deacons', 9, [], 'Poorer regions open up (+30%). Drift falls by 3.', { poor: 0.3 }, -3),
-  G('sacraments', 'mercy', 'early', 'Daily Prayer & Sacraments', 11, ['desert'], 'Extra Grace every day and every Spark is worth 1 more.', { graceIncome: 0.04, sparkValue: 1 }),
-  G('abbeys', 'mercy', 'christendom', 'Abbeys & Scriptoria', 9, ['desert'], 'Spread +15% and Grace Sparks 25% more often.', { spread: 0.15, sparkRate: 0.25 }),
-  G('manuscripts', 'mercy', 'christendom', 'Illuminated Manuscripts', 10, ['abbeys'], 'Beauty wins the wealthy (+15%) and resists doubt.', { rich: 0.15, secRes: 0.05 }),
-  G('universities', 'mercy', 'christendom', 'Great Universities', 12, ['manuscripts'], 'Faith and reason: doubt resisted (+10%), Drift slows 5%.', { secRes: 0.1, driftSlow: 0.05 }),
-  G('hospitals', 'mercy', 'christendom', 'Hospitals & Hospices', 10, ['almsgiving'], 'Care for all: poorer regions +25%, Drift slows 6%.', { poor: 0.25, driftSlow: 0.06 }),
-  G('relief', 'mercy', 'broadcast', 'Modern Relief Agencies', 13, ['hospitals'], 'Relief in every crisis: poorer regions +20%, Drift falls by 4.', { poor: 0.2, driftSlow: 0.05 }, -4),
-  G('schools', 'mercy', 'broadcast', 'Parish Schools Network', 13, ['universities'], 'Spread +15%, wealthy regions +10%, faith holds firmer.', { spread: 0.15, rich: 0.1, keep: 0.1 }),
-  G('familyrosary', 'mercy', 'broadcast', 'Family Rosary Crusade', 12, ['sacraments'], 'Faith handed down: Drift slows 8% and erodes 25% less.', { driftSlow: 0.08, keep: 0.25 }),
-  G('archives', 'mercy', 'digital', 'Digital Scripture Archives', 15, ['manuscripts'], 'Every text online: doubt resisted, Sparks worth 1 more.', { secRes: 0.08, sparkValue: 1 }),
-  G('formation', 'mercy', 'digital', 'Online Retreats & Formation', 16, ['familyrosary'], 'Deep roots: faith erodes 20% less, Drift slows 8%.', { keep: 0.2, driftSlow: 0.08 }),
-  G('microgrids', 'mercy', 'future', 'Solar Parish Microgrids', 18, ['relief'], 'Light and power for poorer regions (+25%) and extra Grace.', { poor: 0.25, graceIncome: 0.04 }),
-  G('corridors', 'mercy', 'future', 'Orbital Relief Corridors', 19, ['relief'], 'Aid anywhere within hours: Drift falls by 5 and slows 6%.', { poor: 0.15, driftSlow: 0.06 }, -5),
+  G('desert', 'mercy', 'early', 'Desert Monastics', 9, [], {}, 'Hermits pray for the world: extra Grace, Sparks 20% more often.', 'They leave the cities: spread 5% slower.', { graceIncome: 0.03, sparkRate: 0.2, spread: -0.05 }),
+  G('almsgiving', 'mercy', 'early', 'Almsgiving & Deacons', 9, [], {}, 'Poorer regions open up (+30%). Drift falls by 3.', 'Alms are paid daily: Grace income falls a little.', { poor: 0.3, graceIncome: -0.01 }, { driftNow: -3 }),
+  G('sacraments', 'mercy', 'early', 'Daily Prayer & Sacraments', 11, ['desert'], { anyFaith: 0.15 }, 'Extra Grace every day and every Spark is worth 1 more.', 'Inward-looking: spread 5% slower.', { graceIncome: 0.04, sparkValue: 1, spread: -0.05 }),
+  G('abbeys', 'mercy', 'christendom', 'Abbeys & Scriptoria', 9, ['desert'], { lit: 1 }, 'Spread +15% and Grace Sparks 25% more often.', 'Rich abbeys stir envy among the wealthy (\u22125%).', { spread: 0.15, sparkRate: 0.25, rich: -0.05 }),
+  G('manuscripts', 'mercy', 'christendom', 'Illuminated Manuscripts', 10, ['abbeys'], { anyFaith: 0.4 }, 'Beauty wins the wealthy (+15%) and resists doubt.', 'Gold leaf is dear: Grace income falls.', { rich: 0.15, secRes: 0.05, graceIncome: -0.015 }),
+  G('universities', 'mercy', 'christendom', 'Great Universities', 12, ['manuscripts'], { lit: 3 }, 'Faith and reason: doubt resisted (+10%), Drift slows 5%.', 'Lecture-hall quarrels: schisms 20% more likely.', { secRes: 0.1, driftSlow: 0.05, schismRisk: 0.2 }),
+  G('hospitals', 'mercy', 'christendom', 'Hospitals & Hospices', 10, ['almsgiving'], { reached: 4 }, 'Care for all: poorer regions +25%, Drift slows 6%.', 'Wards to staff and feed: Grace income falls.', { poor: 0.25, driftSlow: 0.06, graceIncome: -0.02 }),
+  G('relief', 'mercy', 'broadcast', 'Modern Relief Agencies', 13, ['hospitals'], { lit: 4 }, 'Relief in every crisis: poorer regions +20%, Drift falls by 4.', 'Running costs: Grace income falls.', { poor: 0.2, driftSlow: 0.05, graceIncome: -0.02 }, { driftNow: -4, tech: true }),
+  G('schools', 'mercy', 'broadcast', 'Parish Schools Network', 13, ['universities'], { avgFaith: 0.25 }, 'Spread +15%, wealthy regions +10%, faith holds firmer.', 'States resent church schools: Opposition builds 10% faster.', { spread: 0.15, rich: 0.1, keep: 0.1, notice: 0.1 }),
+  G('familyrosary', 'mercy', 'broadcast', 'Family Rosary Crusade', 12, ['sacraments'], { lit: 3 }, 'Faith handed down: Drift slows 8% and erodes 25% less.', 'Home-centred: spread 5% slower.', { driftSlow: 0.08, keep: 0.25, spread: -0.05 }),
+  G('archives', 'mercy', 'digital', 'Digital Scripture Archives', 15, ['manuscripts'], { lit: 5 }, 'Every text online: doubt resisted, Sparks worth 1 more.', 'Hosting costs: Grace income falls.', { secRes: 0.08, sparkValue: 1, graceIncome: -0.02 }, { tech: true }),
+  G('formation', 'mercy', 'digital', 'Online Retreats & Formation', 16, ['familyrosary'], { avgFaith: 0.3 }, 'Deep roots: faith erodes 20% less, Drift slows 8%.', 'Depth over reach: spread 8% slower.', { keep: 0.2, driftSlow: 0.08, spread: -0.08 }),
+  G('microgrids', 'mercy', 'future', 'Solar Parish Microgrids', 18, ['relief'], { lit: 8 }, 'Light and power for poorer regions (+25%) and extra Grace.', 'Wealthy donors look elsewhere: wealthy regions \u221210%.', { poor: 0.25, graceIncome: 0.04, rich: -0.1 }, { tech: true }),
+  G('corridors', 'mercy', 'future', 'Orbital Relief Corridors', 19, ['relief'], { oppBelow: 60 }, 'Aid anywhere within hours: Drift falls by 5 and slows 6%.', 'Seen as meddling: Opposition builds 10% faster.', { poor: 0.15, driftSlow: 0.06, notice: 0.1 }, { driftNow: -5, tech: true }),
   // Steadfastness (12): overcoming resistance
-  G('catacombs', 'steadfast', 'early', 'Catacombs', 9, [], 'Faith survives underground: persecution 30% weaker.', { persRes: 0.3 }),
-  G('martyrs', 'steadfast', 'early', "Early Martyrs' Witness", 12, ['catacombs'], 'Courage inspires: persecution 20% weaker, spread +10%.', { persRes: 0.2, spread: 0.1 }),
-  G('councils', 'steadfast', 'early', 'Councils & Creeds', 10, [], 'Clear teaching: doubt resisted (+10%) and Drift falls by 3.', { secRes: 0.1 }, -3),
-  G('apologetics', 'steadfast', 'christendom', 'Apologetics & Scholarship', 9, ['councils'], 'Reasoned answers: doubt resisted everywhere (+12%).', { secRes: 0.12 }),
-  G('inculturation', 'steadfast', 'christendom', 'Cultural Inculturation', 11, ['councils'], 'At home in every culture: spread +15%, poorer regions +15%.', { spread: 0.15, poor: 0.15, secRes: 0.04 }),
-  G('dialogue', 'steadfast', 'broadcast', 'Interfaith Dialogue', 10, ['apologetics'], 'Persecution waves are rarer and 20% weaker.', { persRes: 0.2 }),
-  G('underground', 'steadfast', 'broadcast', 'Underground Church', 12, ['martyrs'], 'Faith survives in secret: persecution 25% weaker.', { persRes: 0.25 }),
-  G('synods', 'steadfast', 'broadcast', 'Renewal Synods', 13, ['apologetics'], 'Deep renewal: doubt resisted (+12%) and Drift falls by 5.', { secRes: 0.12 }, -5),
-  G('podcasts', 'steadfast', 'digital', 'Podcasts & Social Witness', 15, ['dialogue'], 'Honest voices online: wealthy regions +15%, doubt resisted.', { secRes: 0.08, rich: 0.15, spread: 0.05 }),
-  G('transparency', 'steadfast', 'digital', 'Charitable Transparency', 14, ['synods'], 'Trust restored: Drift falls by 4 and slows 12%.', { driftSlow: 0.12 }, -4),
-  G('vigils', 'steadfast', 'future', 'Global Prayer Vigils', 18, ['transparency'], 'The world prays as one: Drift slows 10%, faith holds firmer.', { driftSlow: 0.1, keep: 0.15 }),
-  G('hidden', 'steadfast', 'future', 'Hidden Faith Networks', 18, ['underground'], 'Persecution 20% weaker and faith holds firmer.', { persRes: 0.2, keep: 0.1 }),
+  G('catacombs', 'steadfast', 'early', 'Catacombs', 9, [], {}, 'Faith survives underground: persecution 30% weaker.', 'Hidden faith spreads 5% slower.', { persRes: 0.3, spread: -0.05 }),
+  G('martyrs', 'steadfast', 'early', "Early Martyrs' Witness", 12, ['catacombs'], { oppAbove: 20 }, 'Courage inspires: persecution 20% weaker, spread +10%.', 'Defiance provokes: Opposition builds 15% faster.', { persRes: 0.2, spread: 0.1, notice: 0.15 }),
+  G('councils', 'steadfast', 'early', 'Councils & Creeds', 10, [], { anyFaith: 0.15 }, 'Clear teaching: doubt resisted (+10%), schisms 30% rarer, Drift falls by 3.', 'Bishops at council, not on the road: spread 5% slower.', { secRes: 0.1, schismRisk: -0.3, spread: -0.05 }, { driftNow: -3 }),
+  G('apologetics', 'steadfast', 'christendom', 'Apologetics & Scholarship', 9, ['councils'], { lit: 1 }, 'Reasoned answers: doubt resisted everywhere (+12%).', 'Public debate is noticed: Opposition builds 5% faster.', { secRes: 0.12, notice: 0.05 }),
+  G('inculturation', 'steadfast', 'christendom', 'Cultural Inculturation', 11, ['councils'], { reached: 5 }, 'At home in every culture: spread +15%, poorer regions +15%.', 'Local customs divide opinion: schisms 30% more likely.', { spread: 0.15, poor: 0.15, secRes: 0.04, schismRisk: 0.3 }),
+  G('dialogue', 'steadfast', 'broadcast', 'Interfaith Dialogue', 10, ['apologetics'], { oppAbove: 30 }, 'Persecution 20% weaker and Opposition calms 30% faster.', 'Less zeal: spread 5% slower.', { persRes: 0.2, calm: 0.3, spread: -0.05 }),
+  G('underground', 'steadfast', 'broadcast', 'Underground Church', 12, ['martyrs'], { oppAbove: 40 }, 'Faith survives in secret: persecution 25% weaker, closed borders hurt less.', 'Secret cells grow slowly: spread 8% slower.', { persRes: 0.25, pierce: 0.2, spread: -0.08 }),
+  G('synods', 'steadfast', 'broadcast', 'Renewal Synods', 13, ['apologetics'], { lit: 4 }, 'Deep renewal: doubt resisted (+12%), schisms 30% rarer, Drift falls by 5.', 'Long meetings: Grace income falls.', { secRes: 0.12, schismRisk: -0.3, graceIncome: -0.02 }, { driftNow: -5 }),
+  G('podcasts', 'steadfast', 'digital', 'Podcasts & Social Witness', 15, ['dialogue'], { lit: 6 }, 'Honest voices online: wealthy regions +15%, doubt resisted.', 'Loud voices attract trolls: Opposition builds 10% faster.', { secRes: 0.08, rich: 0.15, spread: 0.05, notice: 0.1 }, { tech: true }),
+  G('transparency', 'steadfast', 'digital', 'Charitable Transparency', 14, ['synods'], { avgFaith: 0.3 }, 'Trust restored: Drift falls by 4 and slows 12%.', 'Audits cost: Grace income falls.', { driftSlow: 0.12, graceIncome: -0.03 }, { driftNow: -4 }),
+  G('vigils', 'steadfast', 'future', 'Global Prayer Vigils', 18, ['transparency'], { lit: 9 }, 'The world prays as one: Drift slows 10%, faith holds firmer.', 'Vast crowds: Opposition builds 10% faster.', { driftSlow: 0.1, keep: 0.15, notice: 0.1 }),
+  G('hidden', 'steadfast', 'future', 'Hidden Faith Networks', 18, ['underground'], { oppAbove: 50 }, 'Persecution 20% weaker, faith holds firmer, Opposition calms 20% faster.', 'Hidden faith spreads 8% slower.', { persRes: 0.2, keep: 0.1, calm: 0.2, spread: -0.08 }),
+  // Paths (15): choose one of each pair or trio. Each closes the others for good.
+  G('pathwitness', 'paths', 'early', 'Path of Open Witness', 6, [], { anyFaith: 0.08 }, 'Spread +20% and persecution 15% weaker.', 'You will be noticed: Opposition builds 40% faster.', { spread: 0.2, persRes: 0.15, notice: 0.4 }, { excl: 'doctrine' }),
+  G('pathhidden', 'paths', 'early', 'The Hidden Way', 6, [], { anyFaith: 0.08 }, 'Opposition builds 35% slower and calms 30% faster.', 'Quiet growth: spread 10% slower.', { notice: -0.35, calm: 0.3, spread: -0.1 }, { excl: 'doctrine' }),
+  G('pathlearning', 'paths', 'early', 'The Way of Learning', 6, [], { anyFaith: 0.08 }, 'Doubt resisted (+12%) and Drift slows 6%.', 'Slow to reach the poor: spread 5% slower, poorer regions \u221210%.', { secRes: 0.12, driftSlow: 0.06, spread: -0.05, poor: -0.1 }, { excl: 'doctrine' }),
+  G('imperial', 'paths', 'early', 'Imperial Favour', 12, [], { anyFaith: 0.4 }, 'An emperor converts: Grace income up, spread +15%, faster roads.', 'Worldly power: faith slips 10% faster, schisms 20% more likely.', { graceIncome: 0.06, spread: 0.15, land: 0.002, keep: -0.1, schismRisk: 0.2 }, { excl: 'state' }),
+  G('freechurch', 'paths', 'early', 'A Church Apart', 10, [], { anyFaith: 0.4 }, 'No crown to serve: Opposition calms 25% faster, faith holds firmer.', 'No royal purse: Grace income falls.', { calm: 0.25, keep: 0.1, graceIncome: -0.02 }, { excl: 'state' }),
+  G('militaryorders', 'paths', 'christendom', 'Military Orders', 12, [], { oppAbove: 35, lit: 2 }, 'Knights guard pilgrims: persecution 25% weaker, safer roads.', 'Armed faith provokes: Opposition builds 35% faster.', { persRes: 0.25, land: 0.002, notice: 0.35 }, { excl: 'orders' }),
+  G('friars', 'paths', 'christendom', 'Mendicant Friars', 11, [], { reached: 6 }, 'Friars walk among the poor: poorer regions +25%, spread +10%.', 'They live on alms: Grace income falls.', { poor: 0.25, spread: 0.1, graceIncome: -0.03 }, { excl: 'orders' }),
+  G('centre', 'paths', 'christendom', 'A Strong Centre', 12, [], { lit: 4 }, 'One voice: schisms 50% rarer, doubt resisted (+6%).', 'Rigid: spread 8% slower, poorer regions \u22125%.', { schismRisk: -0.5, secRes: 0.06, spread: -0.08, poor: -0.05 }, { excl: 'govern' }),
+  G('localchurches', 'paths', 'christendom', 'Local Churches', 12, [], { lit: 4 }, 'Rooted in each land: spread +15%, poorer regions +15%.', 'Many voices: schisms 40% more likely.', { spread: 0.15, poor: 0.15, schismRisk: 0.4 }, { excl: 'govern' }),
+  G('rallies', 'paths', 'broadcast', 'Mass Rallies', 14, [], { avgFaith: 0.25 }, 'Stadium crusades: spread +25%, Sparks 20% more often.', 'Impossible to miss: Opposition builds 35% faster; faith slips 5% faster.', { spread: 0.25, sparkRate: 0.2, notice: 0.35, keep: -0.05 }, { excl: 'media', tech: true }),
+  G('smallgroups', 'paths', 'broadcast', 'Small Groups', 13, [], { lit: 5 }, 'Faith holds 20% firmer and Opposition builds 20% slower.', 'Slow and personal: spread 5% slower.', { keep: 0.2, notice: -0.2, spread: -0.05 }, { excl: 'media' }),
+  G('viralcampaigns', 'paths', 'digital', 'Viral Campaigns', 15, [], { lit: 7 }, 'Sparks 40% more often and online reach grows.', 'Shallow and loud: doubt resisted 6% less, Opposition builds 20% faster.', { sparkRate: 0.4, digital: 0.003, secRes: -0.06, notice: 0.2 }, { excl: 'online', tech: true }),
+  G('deepformation', 'paths', 'digital', 'Deep Formation Online', 15, [], { lit: 7 }, 'Faith holds 20% firmer and Drift slows 6%.', 'Fewer Sparks (\u221220%).', { keep: 0.2, driftSlow: 0.06, sparkRate: -0.2 }, { excl: 'online', tech: true }),
+  G('openmesh', 'paths', 'future', 'Open Mesh', 20, [], { lit: 9 }, 'Broadcast reach soars and pierces closed borders.', 'Every regime notices: Opposition builds 30% faster.', { digital: 0.006, pierce: 0.5, notice: 0.3 }, { excl: 'mesh', tech: true }),
+  G('quietmesh', 'paths', 'future', 'Encrypted Networks', 18, [], { lit: 9 }, 'Closed borders hurt less and Opposition calms 30% faster.', 'Small, private reach: spread 5% slower.', { pierce: 0.3, calm: 0.3, spread: -0.05 }, { excl: 'mesh', tech: true }),
 ];
 export const GIFT_BY_ID = Object.fromEntries(GIFTS.map((g) => [g.id, g])) as Record<string, GiftDef>;
 export const TREES: { id: TreeId; name: string; blurb: string }[] = [
   { id: 'outreach', name: 'Outreach', blurb: 'How faith spreads' },
   { id: 'mercy', name: 'Mercy', blurb: 'Works of Mercy: deepening faith, winning hearts' },
   { id: 'steadfast', name: 'Steadfast', blurb: 'Steadfastness: overcoming resistance' },
+  { id: 'paths', name: 'Paths', blurb: 'Choose one of each set. Taking one closes the others for good.' },
 ];
 
 export interface OriginDef { id: string; city: string; region: RegionId; trait: string; traitLine: string; mods: Partial<Mods>; grace?: number; ancient?: boolean; }
@@ -114,9 +135,9 @@ export const SCENARIO_BY_ID = Object.fromEntries(SCENARIOS.map((s) => [s.id, s])
 export type Difficulty = 'pilgrim' | 'missionary' | 'apostle';
 /** tension = how hard opposing forces push back (Opposition build-up). Build 6 made every level harder. */
 export const DIFFICULTIES: { id: Difficulty; name: string; line: string; target: number; driftMult: number; growth: number; tension: number }[] = [
-  { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 1.0, growth: 1.05, tension: 0.8 },
-  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.22, growth: 0.97, tension: 1 },
-  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Part of the Full Mission Unlock.', target: 0.66, driftMult: 1.2, growth: 0.92, tension: 1.2 },
+  { id: 'pilgrim', name: 'Pilgrim', line: 'Gentle. Light every region to 55%.', target: 0.55, driftMult: 1.0, growth: 1.05, tension: 1.0 },
+  { id: 'missionary', name: 'Missionary', line: 'Balanced. Light every region to 60%.', target: 0.6, driftMult: 1.22, growth: 0.97, tension: 1.35 },
+  { id: 'apostle', name: 'Apostle', line: 'Demanding. Light every region to 66%. Part of the Full Mission Unlock.', target: 0.66, driftMult: 1.2, growth: 0.92, tension: 1.3 },
 ];
 
 /** Regional Missions: targeted actions on a single region. */
@@ -125,6 +146,9 @@ export const MISSIONS = {
   boost: { name: 'Local Mission Boost', base: 6, days: 90, amount: 0.9, line: 'Faith grows 90% faster here for 90 days.' },
   shield: { name: 'Persecution Shield', base: 6, days: 150, line: 'Ends persecution here, protects it for 150 days and eases Secular Drift.' },
   peace: { name: 'Peace Envoys', base: 6, line: 'Calms Opposition worldwide and ends any holy war or schism here.' },
+  debate: { name: 'Answer the Critics', base: 7, line: 'Ends a rival movement here with honest answers and wins back the curious.' },
+  vigil: { name: 'Prayer Vigil', base: 0, days: 40, line: 'Free: faith here rises 1.5% at once, but crowds are noticed and Opposition rises. Once every 40 days per region, and only while Opposition is below 50.' },
+  lielow: { name: 'Go to Ground', base: 1, days: 30, line: 'Believers lie low: Opposition falls by 7, but faith here slips 1% and Secular Drift rises by 1.5. Once every 30 days.' },
   open: { name: 'Open Doors', base: 12, line: 'Patient diplomacy reopens this closed border. Rulers notice: Opposition rises a little.' },
 } as const;
 export type MissionId = keyof typeof MISSIONS;
