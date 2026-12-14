@@ -1,5 +1,5 @@
 /** Spread the Gospel simulation: pure TypeScript, deterministic per seed, no UI imports. One tick = one day in calendar modes; in The Great Commission each tick advances history at an era-paced rate. */
-import { BASE_MODS, DIFFICULTIES, ERAS, ERA_IDX, EVENTS, FEASTS, GIFTS, GIFT_BY_ID, MISSIONS, ORIGIN_BY_ID, REGIONS, REGION_BY_ID, RANKS, SCENARIO_BY_ID, type Difficulty, type EraDef, type EventDef, type MissionId, type Mods, type RegionId, type ScenarioId } from '../content/data';
+import { BASE_MODS, WORKS, DIFFICULTIES, ERAS, ERA_IDX, EVENTS, FEASTS, GIFTS, GIFT_BY_ID, MISSIONS, ORIGIN_BY_ID, REGIONS, REGION_BY_ID, RANKS, SCENARIO_BY_ID, type Difficulty, type EraDef, type EventDef, type MissionId, type Mods, type RegionId, type ScenarioId } from '../content/data';
 import { REGION_DOTS } from '../content/mapdots';
 import { fxParts } from '../content/events';
 
@@ -17,7 +17,7 @@ export interface GameState {
   era: number; eraNotice: number | null; feastIdx: number;
   buff: { amount: number; until: number }; status: 'playing' | 'won' | 'lost';
   /** Gifts closed off for good by choices; gifts made half price by choices. */ locked: string[]; discounts: string[];
-  /** Mission stance: Quiet keeps a low profile, Bold spreads fast and draws attention. */ stance: Stance; stanceDay: number; /** Day Go to Ground is next allowed. */ lowDay?: number;
+  /** Mission stance: Quiet keeps a low profile, Bold spreads fast and draws attention. */ stance: Stance; stanceDay: number; /** Levels bought in each repeatable work. */ works?: Record<string, number>; /** Day Go to Ground is next allowed. */ lowDay?: number;
   stats: { sparks: number; graceEarned: number; events: number; peakDrift: number; feasts: number; missions: number; eraDays: number[]; decisions?: number[]; pushbacks: number; peakTension: number; closures: number; schisms: number; rivals: number };
 }
 export type Stance = 'quiet' | 'steady' | 'bold';
@@ -71,7 +71,7 @@ export function news(s: GameState, text: string) { s.ticker.unshift({ day: s.day
 
 export function mods(s: GameState): Mods {
   const m: Mods = { ...BASE_MODS }; const add = (p: Partial<Mods>) => { for (const k of Object.keys(p) as (keyof Mods)[]) m[k] += p[k] ?? 0; };
-  add(ORIGIN_BY_ID[s.origin]?.mods ?? {}); for (const id of s.owned) add(GIFT_BY_ID[id]?.mods ?? {});
+  add(ORIGIN_BY_ID[s.origin]?.mods ?? {}); for (const id of s.owned) add(GIFT_BY_ID[id]?.mods ?? {}); for (const w of WORKS) { const n = s.works?.[w.id] ?? 0; if (n) for (const k of Object.keys(w.mods) as (keyof Mods)[]) m[k] += (w.mods[k] ?? 0) * n; }
   if (s.day < s.buff.until) m.spread += s.buff.amount;
   if (scen(s).oceanicFree) m.oceanic = 1;
   if (s.stance === 'bold') { m.spread += TUNE.boldSpread; m.notice += TUNE.boldNotice; m.sparkRate += 0.15; } else if (s.stance === 'quiet') { m.spread -= TUNE.quietSpread; m.notice -= 0.5; m.calm += 0.6; }
@@ -88,7 +88,7 @@ export const reachedCount = (s: GameState) => REGIONS.filter((r) => s.regions[r.
 /** Each unlock condition with its target, where the world stands now, and whether it is met. */
 export function giftGates(s: GameState, id: string): { label: string; ok: boolean }[] {
   const g = GIFT_BY_ID[id]; if (!g) return []; const q = g.gate; const out: { label: string; ok: boolean }[] = []; const p = (v: number) => Math.round(v * 100) + '%';
-  if (g.tech) out.push({ label: 'Invented in the ' + ERAS[ERA_IDX[g.era]].name + (ERAS[ERA_IDX[g.era]].name.endsWith('Era') ? '' : ' era'), ok: ERA_IDX[g.era] <= s.era });
+  { const y = Math.max(ERAS[ERA_IDX[g.era]].startYear, q.year ?? 0); if (y > 33) out.push({ label: 'Requires year ' + (y < 1000 ? 'AD ' + y : String(y)) + ' (now ' + yearLabel(Math.floor(yearOf(s))) + ')', ok: yearOf(s) >= y }); }
   if (q.anyFaith !== undefined) out.push({ label: 'Faith ' + p(q.anyFaith) + ' in one region (best ' + p(bestFaith(s)) + ')', ok: bestFaith(s) >= q.anyFaith });
   if (q.avgFaith !== undefined) out.push({ label: 'World faith ' + p(q.avgFaith) + ' (now ' + p(regionAvgPct(s)) + ')', ok: regionAvgPct(s) >= q.avgFaith });
   if (q.lit !== undefined) out.push({ label: q.lit + ' regions illuminated (now ' + litCount(s) + ')', ok: litCount(s) >= q.lit });
@@ -108,6 +108,11 @@ export function buy(s: GameState, id: string): boolean {
   if (g.excl) for (const o of GIFTS) if (o.excl === g.excl && o.id !== id) news(s, o.name + ' is closed off by this choice.');
   news(s, g.name + ' takes root across the mission.'); return true;
 }
+export function workLevel(s: GameState, id: string): number { return s.works?.[id] ?? 0; }
+export function workMax(s: GameState): number { return Math.min(10, 2 + 2 * s.era); }
+export function workCost(s: GameState, id: string): number { const w = WORKS.find((x) => x.id === id)!; return w.base + workLevel(s, id) * TUNE.workStep + Math.round(litCount(s) * TUNE.litTax); }
+export function canWork(s: GameState, id: string): boolean { return s.status === 'playing' && workLevel(s, id) < workMax(s) && s.grace >= workCost(s, id); }
+export function buyWork(s: GameState, id: string): boolean { if (!canWork(s, id)) return false; s.grace -= workCost(s, id); (s.works ??= {})[id] = workLevel(s, id) + 1; news(s, WORKS.find((x) => x.id === id)!.name + ' reaches level ' + s.works[id] + '.'); return true; }
 export function regionAvgPct(s: GameState): number { let p = 0, t = 0; for (const r of REGIONS) { p += s.regions[r.id].f * r.pop; t += r.pop; } return p / t; }
 export const litCount = (s: GameState) => REGIONS.filter((r) => s.regions[r.id].lit).length;
 export function receptivity(s: GameState, id: RegionId, m = mods(s)): number { const r = REGION_BY_ID[id]; const sec = r.secular * eraOf(s).secScale; return clamp((1 - sec * (1 - m.secRes)) * (1 + m.poor * (1 - r.wealth) + m.rich * r.wealth), 0.05, 2.5); }
@@ -129,14 +134,14 @@ export function setStance(s: GameState, st: Stance): boolean { if (!canSetStance
 /** Global balance knobs, tuned with scripts/tune.ts and scripts/balance.ts. */
 /** Build 4: Plant a Mission and Persecution Shield now each ease Secular Drift, and missions escalate in cost more gently, so thoughtful regional play beats buying a gift every month (Apostle quirk fix). */
 /** Build 6: steeper gift costs (you can no longer afford everything), Opposition and opposing forces, closed borders, holy wars and schisms. */
-export const TUNE = { driftFaith: 1, db: 0.85, ce: 0.85, plantDrift: 4, plantF: 0.012, missionScale: 0.25, shieldDrift: 4,
+export const TUNE = { driftFaith: 1, db: 0.72, ce: 0.85, plantDrift: 4, plantF: 0.012, missionScale: 0.25, shieldDrift: 4,
   /** Opposition: build-up per tick from faith in hostile lands, natural calming, threshold and chance of a pushback card. */
   tRise: 0.03, tDecay: 0.025, pushAt: 30, pushP: 0.0008, pushGap: 30, eventMin: 65, eventSpan: 35,
   /** Growth multipliers under closed borders, war and schism; faith lost per day in war; growth bonus per strong neighbour. */
   closedG: 0.4, warG: 0.25, schismG: 0.5, warLoss: 0.0018, neighbourBonus: 0.07,
   /** Extra growth per era so Christendom still lights its first regions under pressure. */ eraG: [1.1, 1.3, 1, 1, 1] as number[],
   /** Build 7: success tax on prices, Drift acceleration from Opposition (like cure funding rising with severity), stance, and the chances of dynamic border closures, schisms and rival movements. */
-  litTax: 1, oppDrift: 0.3, litNotice: 5, boldSpread: 0.25, boldNotice: 0.7, quietSpread: 0.25, closeP: 0.003, schismP: 0.0003, rivalP: 0.0004, graceScale: 0.3, sparkP: 0.07, vigilF: 0.012, vigilRel: 0.05, vigilNotice: 1.5 };
+  litTax: 1, oppDrift: 0.3, litNotice: 5, boldSpread: 0.25, boldNotice: 0.7, quietSpread: 0.25, closeP: 0.003, schismP: 0.0003, rivalP: 0.0004, graceScale: 0.3, sparkP: 0.055, incomeMul: 0.75, workStep: 5, vigilF: 0.012, vigilRel: 0.05, vigilNotice: 1.5 };
 /** Opposition build-up by era: Roman persecution, rival empires, totalitarian regimes, digital controls, surveillance. */
 const ERA_TENSION = [1.1, 1, 1.25, 1.05, 1];
 /** Decision log: ticks at which the player faced an event or era card (for pacing checks). */
@@ -255,7 +260,7 @@ export function tick(s: GameState): void {
   s.drift = clamp(s.drift + driftRate(s, m), 0, 100); s.stats.peakDrift = Math.max(s.stats.peakDrift, s.drift);
   if (s.day % 160 === 0 && rand(s) < 0.5) { const hit = 2 + Math.round(rand(s) * 2); s.drift = clamp(s.drift + hit * (1 - m.driftSlow), 0, 100); news(s, (MISUNDERSTANDING[s.era] ?? MISUNDERSTANDING[3])[Math.floor(rand(s) * 2)]); }
   // 4. Grace: passive income and sparks
-  const avg = regionAvgPct(s); s.graceFrac += 0.02 + 0.06 * avg + m.graceIncome; while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
+  const avg = regionAvgPct(s); s.graceFrac += (0.02 + 0.06 * avg + m.graceIncome) * TUNE.incomeMul; while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
   s.sparks = s.sparks.filter((k) => k.expires > s.day);
   const reached = REGIONS.filter((r) => s.regions[r.id].reached);
   if (s.sparks.length < 4 && rand(s) < TUNE.sparkP * (1 + m.sparkRate) * Math.min(1, 0.4 + reached.length / 5)) {

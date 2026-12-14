@@ -1,0 +1,25 @@
+Spread the Gospel 1.0.0 (8) balance, 14 Dec 2026 (UK time), campaign, 40 runs per row (npx tsx scripts/balance7.ts 40)
+Build 8 changes (Tom, 14 Dec 22:14): every gift locked until its historical year (e.g. Mendicant Friars 1209), unmet conditions spelled out, repeatable works in Outreach, Mercy and Steadfast, passive Grace income x0.75 and fewer Sparks, harder Pilgrim and Apostle.
+
+AFTER (build 8)
+pilgrim     smart    win  90%  winMin 23.2  runMin 23.4  dead 0.4%  dec/min 10.6  maxGap 38s  forces/run 55.3 (closures 6.4, schisms 8.9, rivals 5.0)  gifts 30/57
+pilgrim     greedy   win  18%  winMin 20.1  runMin 19.7  dead 3.6%  dec/min 9.8  maxGap 35s  forces/run 98.3 (closures 22.1, schisms 8.6, rivals 5.3)  gifts 36/57
+pilgrim     casual   win  15%  winMin 22.0  runMin 21.4  dead 0.1%  dec/min 8.2  maxGap 39s  forces/run 71.4 (closures 12.7, schisms 9.0, rivals 4.8)  gifts 37/57
+pilgrim     passive  win   0%  winMin   -   runMin 16.6  dead 0.0%  dec/min 6.7  maxGap 39s  forces/run 11.6 (closures 0.0, schisms 0.0, rivals 0.2)  gifts 15/57
+pilgrim     random   win   8%  winMin 22.6  runMin 19.2  dead 0.0%  dec/min 7.2  maxGap 39s  forces/run 29.5 (closures 2.9, schisms 1.7, rivals 1.8)  gifts 24/57
+missionary  smart    win  68%  winMin 25.1  runMin 25.7  dead 0.3%  dec/min 10.4  maxGap 39s  forces/run 60.8 (closures 7.6, schisms 9.4, rivals 5.9)  gifts 31/57
+missionary  greedy   win   3%  winMin 21.6  runMin 20.1  dead 3.4%  dec/min 9.7  maxGap 39s  forces/run 99.0 (closures 22.2, schisms 8.6, rivals 5.7)  gifts 36/57
+missionary  casual   win   3%  winMin 23.8  runMin 21.2  dead 0.1%  dec/min 8.0  maxGap 39s  forces/run 63.8 (closures 11.0, schisms 6.6, rivals 4.4)  gifts 35/57
+missionary  passive  win   0%  winMin   -   runMin 16.1  dead 0.0%  dec/min 6.8  maxGap 39s  forces/run 11.4 (closures 0.1, schisms 0.0, rivals 0.1)  gifts 15/57
+missionary  random   win   0%  winMin   -   runMin 18.2  dead 0.0%  dec/min 7.0  maxGap 39s  forces/run 25.7 (closures 2.5, schisms 0.8, rivals 1.3)  gifts 20/57
+apostle     smart    win  50%  winMin 28.1  runMin 27.7  dead 0.5%  dec/min 10.1  maxGap 39s  forces/run 66.9 (closures 9.6, schisms 8.5, rivals 7.1)  gifts 30/57
+apostle     greedy   win   0%  winMin   -   runMin 20.5  dead 3.3%  dec/min 9.6  maxGap 38s  forces/run 99.9 (closures 21.9, schisms 8.1, rivals 7.0)  gifts 34/57
+apostle     casual   win   0%  winMin   -   runMin 20.0  dead 0.0%  dec/min 7.8  maxGap 39s  forces/run 52.4 (closures 8.3, schisms 3.6, rivals 3.4)  gifts 29/57
+apostle     passive  win   0%  winMin   -   runMin 16.3  dead 0.0%  dec/min 6.8  maxGap 39s  forces/run 11.4 (closures 0.1, schisms 0.0, rivals 0.1)  gifts 15/57
+apostle     random   win   0%  winMin   -   runMin 18.4  dead 0.0%  dec/min 6.9  maxGap 39s  forces/run 26.9 (closures 2.1, schisms 0.8, rivals 1.3)  gifts 18/57
+Grace check (Missionary, 12 runs): {} smart grace@450 8 earned@450 217 grace@1200 11 | casual grace@450 46 earned@450 197 grace@1200 156
+Build 7 for comparison: casual Grace held at AD 450 was 55 (earned 207).
+
+BUILD 7 (for comparison): Pilgrim smart 95% / greedy 55% / casual 40% / random 30%; Missionary smart 68% / greedy 5% / casual 0%; Apostle smart 33% / greedy 0%. Smart dead time 0.1-0.3%, 11.0-11.3 decisions a minute.
+BUILD 6: Pilgrim smart 100% / casual 78% / random 30%; Missionary smart 80% / casual 3%; Apostle smart 55% / casual 3%. Smart dead time 9.8%, 8.3 decisions a minute.
+

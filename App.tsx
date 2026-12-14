@@ -9,15 +9,16 @@ import { Audio } from 'expo-av';
 import { C, SERIF } from './src/ui/theme';
 import { GEO, MAP_H, MAP_W, dotsPath, litColour } from './src/ui/atlas';
 import * as E from './src/engine/game';
-import { DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type MissionId, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
+import { WORKS, DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type MissionId, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
 import { campaignLocked, canStart } from './src/engine/entitlements';
 import { fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, restorePurchases } from './src/ui/iap';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
 
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
 type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock' };
-const BUILD_LABEL = '1.0.0 (7)';
-const MAP_SCALE = 0.95; const VIEW_W = MAP_W * MAP_SCALE; const VIEW_H = MAP_H * MAP_SCALE;
+const BUILD_LABEL = '1.0.0 (8)';
+let MAP_SCALE = 0.95; let VIEW_W = MAP_W * MAP_SCALE; let VIEW_H = MAP_H * MAP_SCALE;
+function setMapScale(h: number) { MAP_SCALE = Math.max(0.45, Math.min(1.9, h / MAP_H)); VIEW_W = MAP_W * MAP_SCALE; VIEW_H = MAP_H * MAP_SCALE; }
 const pct = (f: number) => Math.round(f * 100) + '%';
 
 function T(p: { children: React.ReactNode; s?: number; c?: string; b?: boolean; serif?: boolean; center?: boolean; mt?: number; n?: number; testID?: string }) {
@@ -65,7 +66,7 @@ function Root() {
   const [screen, setScreen] = useState<'title' | 'setup' | 'game'>('title');
   const [saved, setSaved] = useState<E.GameState | null>(null);
   const gRef = useRef<E.GameState | null>(null); const [, setFrame] = useState(0); const redraw = () => setFrame((n) => n + 1);
-  const [speed, setSpeed] = useState<0 | 1 | 2>(1); const [sheet, setSheet] = useState<Sheet>(null); const [tutorial, setTutorial] = useState(-1);
+  const [speed, setSpeed] = useState<0 | 1 | 2>(1); const [mapH, setMapH] = useState(0); const [sheet, setSheet] = useState<Sheet>(null); const [tutorial, setTutorial] = useState(-1);
   const [setup, setSetup] = useState<{ scenario: ScenarioId; difficulty: Difficulty; origin: string }>({ scenario: 'campaign', difficulty: 'missionary', origin: 'jerusalem' });
   const [toast, setToast] = useState<string | null>(null); const sounds = useRef<{ chime?: Audio.Sound; bless?: Audio.Sound }>({});
   const metaRef = useRef(meta); metaRef.current = meta;
@@ -100,6 +101,7 @@ function Root() {
   const start = (origin?: string) => { if (!canStart(setup.scenario, setup.difficulty, full)) { setSheet({ k: 'unlock' }); return; } const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
   const resume = () => { if (!saved) return; gRef.current = saved; setSpeed(0); setScreen('game'); redraw(); };
   const spark = (id: number) => { const s = gRef.current; if (!s) return; const k = s.sparks.find((x) => x.id === id); const v = E.collectSpark(s, id); if (v) { play(k?.blessed ? 'bless' : 'chime'); buzz('light'); flash('+' + v + ' Grace'); redraw(); } };
+  const buyWork = (id: string) => { const s = gRef.current; if (s && E.buyWork(s, id)) { play('bless'); buzz('success'); saveRun(s); redraw(); } };
   const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { play('bless'); buzz('success'); saveRun(s); redraw(); } };
   const onEra = () => { const s = gRef.current; if (s) { E.dismissEra(s); saveRun(s); redraw(); } };
   const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
@@ -120,7 +122,7 @@ function Root() {
       : <Setup meta={meta} full={full} onLocked={() => setSheet({ k: 'unlock' })} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
     {overlay}</SafeAreaView>);
 
-  const avg = E.regionAvgPct(g); const affordable = GIFTS.some((x) => E.canBuy(g, x.id)); const ev = E.eventDef(g);
+  const avg = E.regionAvgPct(g); const affordable = GIFTS.some((x) => E.canBuy(g, x.id)) || WORKS.some((w) => E.canWork(g, w.id)); setMapScale(mapH || 353); const ev = E.eventDef(g);
   return (<SafeAreaView style={{ flex: 1, backgroundColor: C.blue }} edges={['top']}><StatusBar style="light" />
     <View style={{ flex: 1, backgroundColor: C.parchment }}>
       <View style={st.header}>
@@ -131,32 +133,28 @@ function Root() {
       </View>
        <View testID="era-banner" style={st.eraBar}><Text numberOfLines={1} style={{ color: C.blue, fontWeight: '800', fontSize: 13, flexShrink: 1 }}>{E.eraBanner(g)}</Text><View style={{ flexDirection: 'row', gap: 4, marginLeft: 8 }}>{ERAS.map((e, i) => <View key={e.id} style={{ width: 22, height: 6, borderRadius: 3, backgroundColor: i < g.era ? C.gold : i === g.era ? C.amber : '#D9D2C2' }} />)}</View></View>
       <Pressable testID="ticker" onPress={() => setSheet({ k: 'chronicle' })} style={st.ticker}><Text style={{ color: C.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1.5 }}>WORLD CHRONICLE</Text><Text numberOfLines={1} style={{ color: C.ink, fontSize: 13, marginTop: 2, fontFamily: SERIF }}>{g.ticker[0]?.text ?? ''}</Text></Pressable>
-      <MapScroller g={g} onRegion={(id) => setSheet({ k: 'region', id })} onSpark={spark} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 16 }}>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+      <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setMapH(Math.round(e.nativeEvent.layout.height))}>{mapH > 0 ? <MapScroller g={g} onRegion={(id) => setSheet({ k: 'region', id })} onSpark={spark} /> : null}</View>
+      <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
           <Stat label="Faithful" value={pct(avg)} testID="stat-faithful" /><Stat label="Illuminated" value={E.litCount(g) + ' / 14'} testID="stat-lit" /><Stat label="Grace" value={'\u2726 ' + g.grace} gold testID="stat-grace" />
         </View>
-        <View style={{ marginTop: 10, backgroundColor: C.white, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: C.line }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T s={12} b c={C.sub}>SECULAR DRIFT</T><T s={12} b c={g.drift > 75 ? C.danger : C.sub} testID="drift-value">{Math.round(g.drift) + ' / 100'}</T></View>
-          <Bar v={g.drift / 100} colour={g.drift > 75 ? C.danger : C.drift} h={10} testID="drift-bar" />
-          <T s={12} c={C.sub} mt={6}>{'Light all 14 regions to ' + pct(E.diff(g).target) + ' before the Drift reaches 100.'}</T>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}><T s={12} b c={C.sub}>OPPOSITION</T><T s={12} b c={g.tension >= 50 ? C.danger : C.sub} testID="opposition-value">{E.oppTier(g).name + ' \u00b7 ' + Math.round(g.tension) + ' / 100'}</T></View>
-          <Bar v={g.tension / 100} colour={g.tension >= 50 ? C.danger : '#8C6D5A'} h={8} testID="opposition-bar" />
-          <T s={12} c={C.sub} mt={4} testID="opposition-tier">{E.oppTier(g).line}</T>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}><T s={12} b c={C.sub}>STANCE</T><T s={12} c={C.sub}>{E.canSetStance(g, g.stance === 'bold' ? 'quiet' : 'bold') || g.grace < 2 ? 'Change for \u2726 2' : 'Can change in ' + Math.max(0, 20 - (g.day - g.stanceDay)) + ' days'}</T></View>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>{E.STANCES.map((x) => <Pressable key={x.id} testID={'stance-' + x.id} disabled={g.stance !== x.id && !E.canSetStance(g, x.id)} onPress={() => setStance(x.id)} style={{ flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: 'center', backgroundColor: g.stance === x.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line, opacity: g.stance === x.id || E.canSetStance(g, x.id) ? 1 : 0.5 }}><Text style={{ color: g.stance === x.id ? C.white : C.blue, fontWeight: '700', fontSize: 13 }}>{x.name}</Text></Pressable>)}</View>
-          <T s={12} c={C.sub} mt={4}>{E.STANCES.find((x) => x.id === g.stance)!.line}</T>
-          {(() => { const c = REGIONS.filter((r) => g.regions[r.id].closed > 0).length, w = REGIONS.filter((r) => g.regions[r.id].war > 0).length, sc = REGIONS.filter((r) => g.regions[r.id].schism > 0).length, rv = REGIONS.filter((r) => g.regions[r.id].rival > 0).length; const bits = [c ? c + ' closed' : '', w ? w + ' at war' : '', sc ? sc + ' in schism' : '', rv ? rv + ' rival movement' + (rv > 1 ? 's' : '') : ''].filter(Boolean); return bits.length ? <T s={12} b c={C.danger} mt={4} testID="forces-line">{'Opposing forces: ' + bits.join(' \u00b7 ')}</T> : null; })()}
+        <View style={{ marginTop: 6, backgroundColor: C.white, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: C.line }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T s={11} b c={C.sub}>{'SECULAR DRIFT \u00b7 LIGHT 14 TO ' + pct(E.diff(g).target)}</T><T s={11} b c={g.drift > 75 ? C.danger : C.sub} testID="drift-value">{Math.round(g.drift) + ' / 100'}</T></View>
+          <Bar v={g.drift / 100} colour={g.drift > 75 ? C.danger : C.drift} h={7} testID="drift-bar" />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><T s={11} b c={C.sub}>OPPOSITION</T><T s={11} b c={g.tension >= 50 ? C.danger : C.sub} testID="opposition-value">{E.oppTier(g).name + ' \u00b7 ' + Math.round(g.tension) + ' / 100'}</T></View>
+          <Bar v={g.tension / 100} colour={g.tension >= 50 ? C.danger : '#8C6D5A'} h={6} testID="opposition-bar" />
+          {(() => { const c = REGIONS.filter((r) => g.regions[r.id].closed > 0).length, w = REGIONS.filter((r) => g.regions[r.id].war > 0).length, sc = REGIONS.filter((r) => g.regions[r.id].schism > 0).length, rv = REGIONS.filter((r) => g.regions[r.id].rival > 0).length; const bits = [c ? c + ' closed' : '', w ? w + ' at war' : '', sc ? sc + ' in schism' : '', rv ? rv + ' rival' + (rv > 1 ? 's' : '') : ''].filter(Boolean); return <T s={11} b c={bits.length ? C.danger : C.sub} mt={3} n={1} testID="forces-line">{bits.length ? 'Opposing forces: ' + bits.join(' \u00b7 ') : E.oppTier(g).line}</T>; })()}
+          <View style={{ flexDirection: 'row', gap: 5, marginTop: 6, alignItems: 'center' }}><T s={11} b c={C.sub}>STANCE</T>{E.STANCES.map((x) => <Pressable key={x.id} testID={'stance-' + x.id} disabled={g.stance !== x.id && !E.canSetStance(g, x.id)} onPress={() => setStance(x.id)} style={{ flex: 1, paddingVertical: 6, borderRadius: 9, alignItems: 'center', backgroundColor: g.stance === x.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line, opacity: g.stance === x.id || E.canSetStance(g, x.id) ? 1 : 0.5 }}><Text style={{ color: g.stance === x.id ? C.white : C.blue, fontWeight: '700', fontSize: 12 }}>{x.name}</Text></Pressable>)}</View>
+          <T s={11} c={C.sub} mt={3} n={2}>{E.STANCES.find((x) => x.id === g.stance)!.line + (E.canSetStance(g, g.stance === 'bold' ? 'quiet' : 'bold') || g.grace < 2 ? ' Change for \u2726 2.' : ' Can change in ' + Math.max(0, 20 - (g.day - g.stanceDay)) + ' days.')}</T>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Btn flex testID="open-gifts" label={affordable ? 'Gifts of Grace \u2022' : 'Gifts of Grace'} onPress={() => setSheet({ k: 'tree', tree: 'outreach' })} />
-          <Btn flex testID="open-regions" kind="blue" label="Regions" onPress={() => setSheet({ k: 'regions' })} />
+          <Btn flex small testID="open-gifts" label={affordable ? 'Gifts of Grace \u2022' : 'Gifts of Grace'} onPress={() => setSheet({ k: 'tree', tree: 'outreach' })} />
+          <Btn flex small testID="open-regions" kind="blue" label="Regions" onPress={() => setSheet({ k: 'regions' })} />
         </View>
-        <T s={12} c={C.sub} center mt={8}>Tap golden sparks for Grace. Tap a region for missions.</T>
-      </ScrollView>
+      </View>
       {toast ? <View pointerEvents="none" style={st.toast}><Text style={{ color: C.blue, fontWeight: '800' }}>{toast}</Text></View> : null}
     </View>
-    {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} /></SheetView> : null}
+    {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} onWork={buyWork} /></SheetView> : null}
     {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} /></SheetView> : null}
     {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T b n={1}>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].war > 0 ? <T s={11} b c={C.danger}>HOLY WAR</T> : g.regions[r.id].closed > 0 ? <T s={11} b c={C.danger}>BORDERS CLOSED</T> : g.regions[r.id].schism > 0 ? <T s={11} b c={C.danger}>SCHISM</T> : g.regions[r.id].rival > 0 ? <T s={11} b c={C.danger}>RIVAL MOVEMENT</T> : g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</SheetView> : null}
     {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
@@ -181,20 +179,21 @@ function MapScroller(p: { g: E.GameState; onRegion: (id: RegionId) => void; onSp
     {right.length ? <Pressable testID="sparks-right" onPress={() => go(right[0])} style={[st.edge, { right: 6 }]}><Text style={st.edgeTxt}>{'✦' + right.length + ' ›'}</Text></Pressable> : null}
   </View>;
 }
-function Stat(p: { label: string; value: string; gold?: boolean; testID?: string }) { return <View testID={p.testID} style={{ flex: 1, backgroundColor: p.gold ? C.blue : C.white, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: p.gold ? C.blue : C.line }}><T s={11} b c={p.gold ? C.amber : C.sub}>{p.label.toUpperCase()}</T><T s={20} b serif c={p.gold ? C.white : C.ink} mt={2}>{p.value}</T></View>; }
+function Stat(p: { label: string; value: string; gold?: boolean; testID?: string }) { return <View testID={p.testID} style={{ flex: 1, backgroundColor: p.gold ? C.blue : C.white, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 6, borderWidth: 1, borderColor: p.gold ? C.blue : C.line }}><T s={11} b c={p.gold ? C.amber : C.sub}>{p.label.toUpperCase()}</T><T s={18} b serif c={p.gold ? C.white : C.ink} mt={1}>{p.value}</T></View>; }
 function SheetView(p: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
   return <View style={st.scrim}><View style={st.sheet}><View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 6 }}><View style={{ flex: 1 }}><T s={24} serif b>{p.title}</T>{p.sub ? <T s={13} c={C.gold} b mt={2}>{p.sub}</T> : null}</View><Pressable testID="sheet-close" onPress={p.onClose} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#EFE9DC', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 20, color: C.blue }}>{'\u2715'}</Text></Pressable></View>
     <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, paddingBottom: 40 }}>{p.children}</ScrollView></View></View>;
 }
-function Tree(p: { g: E.GameState; tree: TreeId; sel?: string; setTree: (t: TreeId, sel?: string) => void; onBuy: (id: string) => void }) {
+function Tree(p: { g: E.GameState; tree: TreeId; sel?: string; setTree: (t: TreeId, sel?: string) => void; onBuy: (id: string) => void; onWork: (id: string) => void }) {
   const { g } = p; const list = GIFTS.filter((x) => x.tree === p.tree);
   return <>
     <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>{TREES.map((t) => <Pressable key={t.id} testID={'tree-' + t.id} onPress={() => p.setTree(t.id)} style={{ flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: p.tree === t.id ? C.blue : C.white, borderWidth: 1, borderColor: C.line }}><Text style={{ color: p.tree === t.id ? C.white : C.blue, fontWeight: '700', fontSize: 13 }}>{t.name}</Text></Pressable>)}</View>
     <T s={13} c={C.sub} mt={8}>{TREES.find((t) => t.id === p.tree)!.blurb}</T>
+    {WORKS.filter((w) => w.tree === p.tree).map((w) => { const lv = E.workLevel(g, w.id), mx = E.workMax(g), cost = E.workCost(g, w.id); return <Card key={w.id} testID={'work-' + w.id}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><T b>{w.name}</T><T s={12} b c={C.gold}>{'Level ' + lv + ' of ' + mx + ' \u00b7 repeatable \u00b7 more levels each era'}</T></View><T s={13} b c={E.canWork(g, w.id) ? C.gold : C.sub}>{lv < mx ? '\u2726 ' + cost : 'Max'}</T></View><T s={13} mt={6} c={C.green}>{'+ ' + w.line}</T><T s={13} mt={2} c={C.danger}>{'\u2212 ' + w.con}</T>{lv < mx ? <Btn small testID={'work-buy-' + w.id} disabled={!E.canWork(g, w.id)} label={E.canWork(g, w.id) ? 'Invest \u2726 ' + cost : 'Need \u2726 ' + cost + ' (you have ' + g.grace + ')'} onPress={() => p.onWork(w.id)} /> : <T s={12} c={C.sub} mt={6}>Reached the limit for this era. More levels open in the next era.</T>}</Card>; })}
     {ERAS.map((era, ei) => { const items = list.filter((x) => x.era === era.id); if (!items.length) return null; const open = ei <= g.era; return <View key={era.id}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}><View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: open ? C.blue : '#D9D2C2' }}><Text style={{ color: open ? C.white : C.sub, fontSize: 11, fontWeight: '800' }}>{'ERA ' + era.n}</Text></View><T s={13} b c={open ? C.blue : C.sub}>{'  ' + era.name + ' · ' + era.span}</T></View>
       {items.map((x) => { const owned = g.owned.includes(x.id); const avail = E.giftAvailable(g, x.id); const cost = E.giftCost(g, x.id); const sel = p.sel === x.id; const gates = E.giftGates(g, x.id); const ex = E.excludedBy(g, x.id); const shut = g.locked.includes(x.id) || !!ex; const half = g.discounts.includes(x.id); const rivals = x.excl ? GIFTS.filter((y) => y.excl === x.excl && y.id !== x.id).map((y) => y.name) : [];
-      const status = owned ? 'Granted' : g.locked.includes(x.id) ? 'Closed off by an earlier choice' : ex ? 'Closed off: you chose ' + GIFTS.find((y) => y.id === ex)!.name : avail ? cost + ' Grace' + (half ? ' \u00b7 half price' : '') : 'Locked \u00b7 ' + gates.filter((q) => !q.ok).length + ' condition' + (gates.filter((q) => !q.ok).length === 1 ? '' : 's') + ' to meet';
+      const status = owned ? 'Granted' : g.locked.includes(x.id) ? 'Closed off by an earlier choice' : ex ? 'Closed off: you chose ' + GIFTS.find((y) => y.id === ex)!.name : avail ? cost + ' Grace' + (half ? ' \u00b7 half price' : '') : 'Locked \u00b7 ' + gates.filter((q) => !q.ok).map((q) => q.label).join(' \u00b7 ');
       return <Card key={x.id} testID={'gift-' + x.id} selected={sel} onPress={() => p.setTree(p.tree, x.id)} style={{ opacity: avail || owned ? 1 : shut ? 0.45 : 0.7 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: owned ? C.gold : avail ? '#F7EBCD' : '#ECE7DC', marginRight: 10 }}><Text style={{ color: owned ? C.white : C.gold, fontWeight: '800' }}>{owned ? '\u2713' : shut ? '\u2715' : avail ? '\u2726' : '\u{1F512}'}</Text></View>
           <View style={{ flex: 1 }}><T b>{x.name}</T><T s={12} c={avail || owned ? C.sub : shut ? C.danger : C.gold} b={!avail && !owned}>{status}</T></View>{avail && !owned ? <T s={13} b c={E.canBuy(g, x.id) ? C.gold : C.sub}>{'\u2726 ' + cost}</T> : null}</View>
