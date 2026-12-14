@@ -88,7 +88,7 @@ export const reachedCount = (s: GameState) => REGIONS.filter((r) => s.regions[r.
 /** Each unlock condition with its target, where the world stands now, and whether it is met. */
 export function giftGates(s: GameState, id: string): { label: string; ok: boolean }[] {
   const g = GIFT_BY_ID[id]; if (!g) return []; const q = g.gate; const out: { label: string; ok: boolean }[] = []; const p = (v: number) => Math.round(v * 100) + '%';
-  if (g.tech) out.push({ label: 'Invented in the ' + ERAS[ERA_IDX[g.era]].name + ' era', ok: ERA_IDX[g.era] <= s.era });
+  if (g.tech) out.push({ label: 'Invented in the ' + ERAS[ERA_IDX[g.era]].name + (ERAS[ERA_IDX[g.era]].name.endsWith('Era') ? '' : ' era'), ok: ERA_IDX[g.era] <= s.era });
   if (q.anyFaith !== undefined) out.push({ label: 'Faith ' + p(q.anyFaith) + ' in one region (best ' + p(bestFaith(s)) + ')', ok: bestFaith(s) >= q.anyFaith });
   if (q.avgFaith !== undefined) out.push({ label: 'World faith ' + p(q.avgFaith) + ' (now ' + p(regionAvgPct(s)) + ')', ok: regionAvgPct(s) >= q.avgFaith });
   if (q.lit !== undefined) out.push({ label: q.lit + ' regions illuminated (now ' + litCount(s) + ')', ok: litCount(s) >= q.lit });
