@@ -1,4 +1,4 @@
-# In-app purchase: Full Mission Unlock (NOT yet created in App Store Connect)
+# In-app purchase: Full Mission Unlock (App Store Connect)
 
 | Field | Value |
 |---|---|
@@ -7,17 +7,17 @@
 | Product ID | com.modernlifestudio.spreadthegospel.fullunlock (must match src/engine/entitlements.ts exactly) |
 | Display name (19/30) | Full Mission Unlock |
 | Description (53/55) | Every era of history, Age of Renewal and Apostle mode |
-| Price | £1.99 (UK) / $1.99 (US), set by Tom on 13 Dec 2026. |
+| Price | £0.99 (UK) / $0.99 (US), set by Tom on 15 Dec 2026 (replaces £1.99). The app itself is free to download. |
 | Family Sharing | Recommended on (store copy does not claim it, so either is safe) |
 | Availability | All territories the app is in |
-| App Review screenshot | appstore/iap-review-screenshot.png (the real in-game unlock screen at 1900) |
-| Review notes | The unlock screen appears when a Great Commission run reaches 1900, or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings. |
+| App Review screenshot | appstore/iap-review-screenshot.png (the real in-game unlock screen at AD 500, build 9) |
+| Review notes | The unlock screen appears when a Great Commission run reaches AD 500 (the start of Era 2), or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings. |
 
 This is the app's first IAP, so it must be attached to the 1.0 version page (In-App Purchases and Subscriptions section) and submitted with it.
 
 ## What it unlocks (matches the code)
-- Broadcast, Digital and Future Horizon eras of The Great Commission (a free run pauses on the unlock screen at 1900; progress is saved)
+- Eras 2 to 5 of The Great Commission: Christendom and Print, Broadcast, Digital and Future Horizon (a free run pauses on the unlock screen at AD 500; progress is saved)
 - Age of Renewal mission
 - Apostle difficulty
 
-Free: Quick Modern Run, and The Great Commission from AD 33 to 1900 (about 7.5 minutes at normal speed), on Pilgrim and Missionary. A full free win is possible in the Quick Modern Run.
+Free: Quick Modern Run, and Era 1 of The Great Commission, the Early Church, AD 33 to 500 (about 3.5 minutes at normal speed), on Pilgrim and Missionary. A full free win is possible in the Quick Modern Run.

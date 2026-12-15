@@ -153,7 +153,7 @@ describe('app shell', () => {
     const text = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n').toLowerCase();
     for (const bad of ['lux mundi', 'luxmundi', 'lux-mundi', 'plague', 'virus', 'infect', 'pandemic', 'pathogen', 'contagion', 'artificial intelligence']) expect(text).not.toContain(bad);
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
-    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('8'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
+    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('9'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
     const appTsx = fs.readFileSync('App.tsx', 'utf8'); expect(appTsx).toContain('Christian World Strategy Game'); expect(appTsx).toContain('era-banner'); expect(appTsx).toContain('era-unlocked');
   });
   it('ships an opaque 1024x1024 app icon', () => {
@@ -161,18 +161,19 @@ describe('app shell', () => {
   });
 });
 
-import { FULL_UNLOCK_PRODUCT_ID, campaignLocked, canStart, difficultyOpen, grantFullUnlock, parseEntitlements, scenarioOpen } from '../src/engine/entitlements';
+import { FREE_CAMPAIGN_ERAS, FULL_UNLOCK_PRODUCT_ID, campaignLocked, canStart, difficultyOpen, grantFullUnlock, parseEntitlements, scenarioOpen } from '../src/engine/entitlements';
 describe('Full Mission Unlock', () => {
   it('uses the agreed product ID', () => { expect(FULL_UNLOCK_PRODUCT_ID).toBe('com.modernlifestudio.spreadthegospel.fullunlock'); });
-  it('keeps a satisfying free taste: Quick Modern Run and the first two eras of The Great Commission on Pilgrim and Missionary', () => {
+  it('keeps a free taste: Quick Modern Run and Era 1 of The Great Commission (AD 33 to 500) on Pilgrim and Missionary', () => {
     expect(scenarioOpen('modern', false)).toBe(true); expect(scenarioOpen('campaign', false)).toBe(true); expect(scenarioOpen('renewal', false)).toBe(false);
     expect(difficultyOpen('pilgrim', false)).toBe(true); expect(difficultyOpen('missionary', false)).toBe(true); expect(difficultyOpen('apostle', false)).toBe(false);
     expect(canStart('campaign', 'apostle', false)).toBe(false); expect(canStart('renewal', 'pilgrim', true)).toBe(true);
     const s = E.newGame({ origin: 'jerusalem', scenario: 'campaign', seed: 1 }); expect(campaignLocked(s, false)).toBe(false);
-    s.era = 1; expect(campaignLocked(s, false)).toBe(false); s.era = 2; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false);
+    expect(FREE_CAMPAIGN_ERAS).toBe(1); s.era = 1; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false); s.era = 2; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false);
     const m = E.newGame({ origin: 'manila', scenario: 'modern', seed: 1 }); expect(campaignLocked(m, false)).toBe(false);
   });
-  it('shows the paywall at 1900 after a real taste of play (at least 7 minutes at 1x)', () => { expect((E.eraStartDay('campaign', 2) * E.TICK_MS[1]) / 60000).toBeGreaterThanOrEqual(7); });
+  it('shows the paywall at AD 500 (start of Era 2) after a real taste of Era 1 (at least 3 minutes at 1x)', () => { expect(E.eraStartDay('campaign', FREE_CAMPAIGN_ERAS)).toBeGreaterThan(0); expect(ERAS[FREE_CAMPAIGN_ERAS].startYear).toBe(500); expect((E.eraStartDay('campaign', FREE_CAMPAIGN_ERAS) * E.TICK_MS[1]) / 60000).toBeGreaterThanOrEqual(3); });
+  it('build 9: paywall, scenario card, Settings and end card all say only Era 1 (AD 33 to 500) is free', () => { const a = fs.readFileSync('App.tsx', 'utf8'); expect(a).toContain('AD 500 \\u00b7 ERA 2 OF 5'); expect(a).toContain('Free: Era 1, the Early Church (AD 33 to 500)'); expect(a).not.toMatch(/AD 33 to 1900|ERA 3 OF 5/); expect(a).toContain('Eras 2 to 5'); });
   it('parses stored entitlements safely', () => { expect(parseEntitlements(null).fullUnlock).toBe(false); expect(parseEntitlements('garbage').fullUnlock).toBe(false); expect(parseEntitlements(JSON.stringify(grantFullUnlock('restore', 'x'))).fullUnlock).toBe(true); });
   it('has buy, restore, Terms and Privacy on the paywall and a restore button in Settings', () => {
     const a = fs.readFileSync('App.tsx', 'utf8'); for (const id of ['paywall-buy', 'paywall-restore', 'paywall-terms', 'paywall-privacy', 'paywall-later', 'settings-restore']) expect(a).toContain(id);

@@ -23,6 +23,6 @@ Stack matches `/workspace/president-game`: Expo SDK 52, React Native 0.76.3, Typ
 Repository: modernlifestudio/spread-the-gospel (public). Internal TestFlight builds come from `.github/workflows/ios-release.yml` (manual run); see the `ci` folder.
 
 ## Build 4: Full Mission Unlock and submission package
-- Monetisation: free to start plus one non-consumable, Full Mission Unlock (com.modernlifestudio.spreadthegospel.fullunlock): src/engine/entitlements.ts (rules), src/ui/iap.ts (StoreKit via react-native-iap). Free: Quick Modern Run and The Great Commission to 1900 on Pilgrim/Missionary. The run pauses on the unlock screen at 1900 with progress saved.
+- Monetisation: free to start plus one non-consumable, Full Mission Unlock (com.modernlifestudio.spreadthegospel.fullunlock): src/engine/entitlements.ts (rules), src/ui/iap.ts (StoreKit via react-native-iap). Free: Quick Modern Run and Era 1 of The Great Commission (AD 33 to 500) on Pilgrim/Missionary. The run pauses on the unlock screen at AD 500 (start of Era 2) with progress saved. Price £0.99 / $0.99 (Tom, 15 Dec 2026).
 - Balance: Plant a Mission and Persecution Shield ease Secular Drift, so thoughtful play beats buying a gift every month (BALANCE-RESULTS.txt).
 - App Store package: appstore/README.md. Visual QA: qa-v4/ (scripts/qa-v4.cjs).

@@ -2,7 +2,7 @@
 # 6.9-inch: 1320x2868 (band 561 + capture 1320x2307); 6.5-inch: 1284x2778 (band 546 + capture 1284x2232).
 from PIL import Image, ImageDraw, ImageFont
 F = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-CAPS = [('1-light-up', 'Light Up the World'), ('2-ad33', 'Begin in AD\u00a033'), ('3-gifts', 'Unlock 42 Gifts'), ('4-eras', 'Five Eras of History'), ('5-saints', 'Send Regional Missions'), ('6-choose', 'Choose Wisely'), ('7-victory', 'The World Rejoices')]
+CAPS = [('1-light-up', 'Light Up the World'), ('2-ad33', 'Begin in AD\u00a033'), ('3-gifts', 'Unlock 57 Gifts'), ('4-eras', 'Five Eras of History'), ('5-saints', 'Send Regional Missions'), ('6-choose', 'Choose Wisely'), ('7-victory', 'The World Rejoices')]
 NAVY, GOLD, WHITE = (11, 30, 61), (242, 193, 78), (255, 255, 255)
 def wrap(d, text, font, maxw):
     words, lines, cur = text.split(), [], ''

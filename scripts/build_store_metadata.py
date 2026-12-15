@@ -21,21 +21,21 @@ for k in ['keywords_en-GB','keywords_en-US']:
     ws=meta[k].split(','); assert len(ws)==len(set(ws)) and ', ' not in meta[k]
     for w in ws: assert w not in (meta['name']+' '+meta['subtitle']).lower().replace(':','').split(), w
 assert all(c[3] for c in checks), checks
-L=['# Spread the Gospel 1.0.0 (5): App Store metadata (en-GB primary, add en-US)\n','Paste-ready; generated and checked by scripts/build_store_metadata.py. Category: Games, subcategories Strategy and Simulation; secondary Education.\n',
+L=['# Spread the Gospel 1.0.0 (9): App Store metadata (en-GB primary, add en-US)\n','Paste-ready; generated and checked by scripts/build_store_metadata.py. Category: Games, subcategories Strategy and Simulation; secondary Education.\n',
 '## Name (both locales)\n'+meta['name']+'\n','## Subtitle (both locales)\n'+meta['subtitle']+'\n','## Keywords, en-GB\n'+meta['keywords_en-GB']+'\n','## Keywords, en-US\n'+meta['keywords_en-US']+'\n',
 '## Promotional text (both locales)\n'+meta['promo']+'\n','## Description (both locales; same text as description.txt)\n'+desc+'\n',
 "## What's New (both locales)\n"+meta['whats_new']+"\n\nApple does not show What's New on a first version; keep it ready for 1.0.1.\n",
 '## URLs\n- Support URL: https://modernlife.studio/contact/ (HTTP 200 on 13 Dec 2026; email hello@modernlife.studio)\n- Privacy Policy URL: https://modernlife.studio/spread-the-gospel-privacy-policy/ (HTTP 200 on 13 Dec 2026)\n- Terms: https://modernlife.studio/terms/ (HTTP 200 on 13 Dec 2026)\n- Copyright: 2026 Modern Life Studio\n',
 '## Verification\n| Field | Length | Limit | OK |\n|---|---|---|---|']+['| %s | %d | %d | %s |'%c for c in checks]+['\nAlso checked: the banned-word check passed across the package, no space after commas, no duplicate keywords, no keyword repeats a name or subtitle word.']
 open('metadata.md','w').write('\n'.join(L)+'\n')
-I=['# In-app purchase: Full Mission Unlock (NOT yet created in App Store Connect)\n','| Field | Value |','|---|---|','| Type | Non-Consumable |',
+I=['# In-app purchase: Full Mission Unlock (App Store Connect)\n','| Field | Value |','|---|---|','| Type | Non-Consumable |',
 '| Reference name | '+iap['reference_name']+' |','| Product ID | '+iap['product_id']+' (must match src/engine/entitlements.ts exactly) |',
 '| Display name (%d/30) | %s |'%(len(iap['display_name']),iap['display_name']),'| Description (%d/55) | %s |'%(len(iap['description']),iap['description']),
-"| Price | £1.99 (UK) / $1.99 (US), set by Tom on 13 Dec 2026. |",'| Family Sharing | Recommended on (store copy does not claim it, so either is safe) |','| Availability | All territories the app is in |',
-'| App Review screenshot | appstore/iap-review-screenshot.png (the real in-game unlock screen at 1900) |',
-'| Review notes | The unlock screen appears when a Great Commission run reaches 1900, or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings. |',
+"| Price | £0.99 (UK) / $0.99 (US), set by Tom on 15 Dec 2026 (replaces £1.99). The app itself is free to download. |",'| Family Sharing | Recommended on (store copy does not claim it, so either is safe) |','| Availability | All territories the app is in |',
+'| App Review screenshot | appstore/iap-review-screenshot.png (the real in-game unlock screen at AD 500, build 9) |',
+'| Review notes | The unlock screen appears when a Great Commission run reaches AD 500 (the start of Era 2), or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings. |',
 '\nThis is the app\'s first IAP, so it must be attached to the 1.0 version page (In-App Purchases and Subscriptions section) and submitted with it.\n',
-'## What it unlocks (matches the code)\n- Broadcast, Digital and Future Horizon eras of The Great Commission (a free run pauses on the unlock screen at 1900; progress is saved)\n- Age of Renewal mission\n- Apostle difficulty\n\nFree: Quick Modern Run, and The Great Commission from AD 33 to 1900 (about 7.5 minutes at normal speed), on Pilgrim and Missionary. A full free win is possible in the Quick Modern Run.']
+'## What it unlocks (matches the code)\n- Eras 2 to 5 of The Great Commission: Christendom and Print, Broadcast, Digital and Future Horizon (a free run pauses on the unlock screen at AD 500; progress is saved)\n- Age of Renewal mission\n- Apostle difficulty\n\nFree: Quick Modern Run, and Era 1 of The Great Commission, the Early Church, AD 33 to 500 (about 3.5 minutes at normal speed), on Pilgrim and Missionary. A full free win is possible in the Quick Modern Run.']
 open('iap.md','w').write('\n'.join(I)+'\n')
 json.dump({'metadata':meta,'description':desc,'iap':iap,'checks':checks},open('metadata.json','w'),indent=1,ensure_ascii=False)
 for c in checks: print(c)

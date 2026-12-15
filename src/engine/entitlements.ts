@@ -3,8 +3,8 @@ import type { Difficulty, ScenarioId } from '../content/data';
 import type { GameState } from './game';
 
 export const FULL_UNLOCK_PRODUCT_ID = 'com.modernlifestudio.spreadthegospel.fullunlock';
-/** Eras of The Great Commission that are free: Early Church (0) and Christendom & Print (1), AD 33 to 1900. */
-export const FREE_CAMPAIGN_ERAS = 2;
+/** Eras of The Great Commission that are free: only Era 1, the Early Church (index 0), AD 33 to 500. Set by Tom on 15 Dec 2026. */
+export const FREE_CAMPAIGN_ERAS = 1;
 export const FREE_SCENARIOS: ScenarioId[] = ['campaign', 'modern'];
 export const FREE_DIFFICULTIES: Difficulty[] = ['pilgrim', 'missionary'];
 
@@ -20,7 +20,7 @@ export const scenarioIsFree = (id: ScenarioId) => FREE_SCENARIOS.includes(id);
 export const difficultyIsFree = (id: Difficulty) => FREE_DIFFICULTIES.includes(id);
 export function scenarioOpen(id: ScenarioId, full: boolean): boolean { return full || scenarioIsFree(id); }
 export function difficultyOpen(id: Difficulty, full: boolean): boolean { return full || difficultyIsFree(id); }
-/** True when a Great Commission run has reached a paid era (1900, the Broadcast Era) without the unlock: the game pauses on the unlock card. */
+/** True when a Great Commission run has reached a paid era (AD 500, Era 2: Christendom & Print) without the unlock: the game pauses on the unlock card. */
 export function campaignLocked(s: Pick<GameState, 'scenario' | 'era'>, full: boolean): boolean { return !full && s.scenario === 'campaign' && s.era >= FREE_CAMPAIGN_ERAS; }
 /** A new run may only start with an open scenario and difficulty. */
 export function canStart(scenario: ScenarioId, difficulty: Difficulty, full: boolean): boolean { return scenarioOpen(scenario, full) && difficultyOpen(difficulty, full); }

@@ -1,4 +1,4 @@
-# Spread the Gospel 1.0.0 (5): App Store metadata (en-GB primary, add en-US)
+# Spread the Gospel 1.0.0 (9): App Store metadata (en-GB primary, add en-US)
 
 Paste-ready; generated and checked by scripts/build_store_metadata.py. Category: Games, subcategories Strategy and Simulation; secondary Education.
 
@@ -6,7 +6,7 @@ Paste-ready; generated and checked by scripts/build_store_metadata.py. Category:
 Spread the Gospel: Mission
 
 ## Subtitle (both locales)
-Christianity Strategy Game
+Christian World Strategy Game
 
 ## Keywords, en-GB
 catholic,bible,church,saints,missionary,evangelisation,apostles,faith,history,map,simulator,jesus
@@ -50,7 +50,7 @@ MORE WAYS TO PLAY
 - 84 two-choice events, from the Council of Nicaea to the printing press and the smartphone, plus ranks and a Chronicle of every mission.
 
 FREE TO START
-Play the Quick Modern Run and the first two eras of The Great Commission (AD 33 to 1900) free on Pilgrim and Missionary. One purchase, Full Mission Unlock, opens the Broadcast, Digital and Future Horizon eras of The Great Commission, the Age of Renewal and Apostle difficulty. No subscription and no adverts.
+Play the Quick Modern Run and Era 1 of The Great Commission, the Early Church (AD 33 to 500), free on Pilgrim and Missionary. One purchase, Full Mission Unlock, opens Eras 2 to 5 of The Great Commission (Christendom and Print, Broadcast, Digital and Future Horizon), the Age of Renewal and Apostle difficulty. No subscription and no adverts.
 
 MADE TO BE PLAYED ANYWHERE
 - A short tutorial teaches the basics in a minute.
@@ -83,7 +83,7 @@ Apple does not show What's New on a first version; keep it ready for 1.0.1.
 | keywords_en-US | 98 | 100 | True |
 | promo | 131 | 170 | True |
 | whats_new | 112 | 4000 | True |
-| description | 2990 | 4000 | True |
+| description | 3448 | 4000 | True |
 | iap_display_name | 19 | 30 | True |
 | iap_description | 53 | 55 | True |
 
