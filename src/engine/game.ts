@@ -335,17 +335,15 @@ function dueHistoric(s: GameState): EventDef | undefined {
 }
 function pickEvent(s: GameState): EventDef | undefined {
   const pool = EVENTS.filter((e) => e.year === undefined && !e.region && !e.push && e.eras.includes(eraId(s)) && (e.target !== 'persecuted' || REGIONS.some((r) => s.regions[r.id].persecution > 0)));
-  const fresh = pool.filter((e) => !s.seenEvents.includes(e.id)); const from = fresh.length ? fresh : pool; if (!from.length) return undefined;
-  return from[Math.floor(rand(s) * from.length)];
+  const fresh = pool.filter((e) => !s.seenEvents.includes(e.id)); if (!fresh.length) return undefined;
+  return fresh[Math.floor(rand(s) * fresh.length)];
 }
-/** An opposing force card for this era, aimed at a hostile region where the faith has taken hold. */
+/** An opposing force card for this era, aimed at a hostile region where the faith has taken hold. Never repeats an event within a run. */
 function pickPushback(s: GameState): EventDef | undefined {
   if (!hostileTargets(s).length) return undefined;
-  const pool = EVENTS.filter((e) => e.push && e.eras.includes(eraId(s))); if (!pool.length) return undefined;
-  const fresh = pool.filter((e) => !s.seenEvents.includes(e.id));
-  // 19 Dec: once every opposing-force card of this era has been seen, the one just shown is left out, so it never repeats back to back.
-  const last = s.seenEvents[s.seenEvents.length - 1]; const older = pool.filter((e) => e.id !== last);
-  const from = fresh.length ? fresh : older.length ? older : pool; if (!from.length) return undefined; return from[Math.floor(rand(s) * from.length)];
+  const pool = EVENTS.filter((e) => e.push && e.eras.includes(eraId(s)));
+  const fresh = pool.filter((e) => !s.seenEvents.includes(e.id)); if (!fresh.length) return undefined;
+  return fresh[Math.floor(rand(s) * fresh.length)];
 }
 function hostileTargets(s: GameState) { return REGIONS.filter((r) => { const st = s.regions[r.id]; return st.reached && st.f > 0.02 && r.hostility >= 0.15 && st.closed === 0 && st.war === 0; }); }
 function eventTarget(s: GameState, e: EventDef): RegionId | undefined {
