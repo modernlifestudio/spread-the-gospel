@@ -34,7 +34,7 @@ export const diff = (s: GameState) => DIFFICULTIES.find((d) => d.id === s.diffic
 /** 19 Dec fixes (Tom): Pilgrim is the gentle level, so prices rise more slowly, Grace comes in faster, Drift rises more slowly and Drift-lowering actions work harder there. Other levels are unchanged (1). */
 const PILGRIM = { tax: 0.6, income: 1.2, drift: 0.85, driftTools: 1.5 };
 const pilgrim = (s: GameState) => s.difficulty === 'pilgrim';
-const eraTax = (s: GameState) => (pilgrim(s) ? PILGRIM.tax : s.difficulty === 'missionary' ? (s.era >= 4 ? 0.78 : s.era >= 3 ? 0.84 : 1) : (s.era >= 4 ? 0.85 : s.era >= 3 ? 0.88 : 1));
+const eraTax = (s: GameState) => (pilgrim(s) ? PILGRIM.tax : s.difficulty === 'missionary' ? (s.era >= 4 ? 0.78 : s.era >= 3 ? 0.84 : 1) : (s.era >= 4 ? 0.78 : s.era >= 3 ? 0.80 : 1));
 export const scen = (s: GameState) => SCENARIO_BY_ID[s.scenario];
 
 /** Fractional calendar year at a given tick. */
@@ -177,7 +177,7 @@ export function runMission(s: GameState, k: MissionId, id: RegionId): boolean {
   if (k === 'plant') { st.reached = true; st.f = Math.max(st.f, TUNE.plantF); const from = REGIONS.find((o) => s.regions[o.id].reached && o.id !== id && o.neighbours.includes(id)) ?? REGIONS.find((o) => s.regions[o.id].reached && o.id !== id)!; s.routes.unshift({ from: from.id, to: id, kind: 'mission', day: s.day }); if (s.routes.length > 20) s.routes.length = 20; if (TUNE.plantDrift) s.drift = clamp(s.drift - TUNE.plantDrift * (pilgrim(s) ? PILGRIM.driftTools : 1), 0, 100); addNotice(s, 3 + r.hostility * 10); news(s, 'Missionaries plant the first community in ' + r.name + '.'); }
   else if (k === 'boost') { st.boostUntil = s.day + MISSIONS.boost.days; addNotice(s, 1 + r.hostility * 5); news(s, 'A Local Mission Boost fires up the faithful in ' + r.name + '.'); }
   else if (k === 'peace') { st.war = 0; st.schism = 0; addTension(s, -18); news(s, 'Peace envoys travel to ' + r.name + '. Tempers cool.'); }
-  else if (k === 'debate') { st.rival = 0; st.f = clamp(st.f + 0.02, 0.001, 0.995); s.drift = clamp(s.drift - (s.difficulty === 'apostle' ? 0.3 : 1.0), 0, 100); addTension(s, 2); news(s, 'Honest answers win back the curious in ' + r.name + '.'); }
+  else if (k === 'debate') { st.rival = 0; st.f = clamp(st.f + 0.02, 0.001, 0.995); s.drift = clamp(s.drift - (pilgrim(s) ? 0 : s.difficulty === 'apostle' ? 0.3 : 1.0), 0, 100); addTension(s, 2); news(s, 'Honest answers win back the curious in ' + r.name + '.'); }
   else if (k === 'vigil') { st.vigilDay = s.day + MISSIONS.vigil.days; st.f = clamp(st.f + Math.min(TUNE.vigilF, st.f * TUNE.vigilRel) * (1 - r.hostility * 0.5), 0.001, 0.995); addNotice(s, TUNE.vigilNotice + r.hostility * 6); news(s, 'A candlelit vigil draws crowds in ' + r.name + '.'); }
   else if (k === 'lielow') { s.lowDay = s.day + MISSIONS.lielow.days; addTension(s, -7); st.f = clamp(st.f - 0.01, 0.001, 0.995); s.drift = clamp(s.drift + 1.5, 0, 100); news(s, 'Believers lie low. The authorities lose interest for now.'); }
   else if (k === 'open') { st.closed = 0; addTension(s, 4); news(s, 'Patient diplomacy reopens the borders of ' + r.name + '.'); }
@@ -264,7 +264,7 @@ export function tick(s: GameState): void {
   s.drift = clamp(s.drift + driftRate(s, m), 0, 100); s.stats.peakDrift = Math.max(s.stats.peakDrift, s.drift);
   if (s.day % 160 === 0 && rand(s) < 0.5) { const hit = 2 + Math.round(rand(s) * 2); s.drift = clamp(s.drift + hit * (1 - m.driftSlow), 0, 100); news(s, (MISUNDERSTANDING[s.era] ?? MISUNDERSTANDING[3])[Math.floor(rand(s) * 2)]); }
   // 4. Grace: passive income and sparks
-  const avg = regionAvgPct(s); s.graceFrac += (0.02 + 0.06 * avg + m.graceIncome) * TUNE.incomeMul * (pilgrim(s) ? PILGRIM.income * (1 + TUNE.lateIncome * s.era) : 1 + (s.difficulty === 'missionary' ? 0.05 : 0.01) * s.era); while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
+  const avg = regionAvgPct(s); s.graceFrac += (0.02 + 0.06 * avg + m.graceIncome) * TUNE.incomeMul * (pilgrim(s) ? PILGRIM.income * (1 + TUNE.lateIncome * s.era) : 1 + (s.difficulty === 'missionary' ? 0.05 * s.era + (s.era === 3 ? 0.15 : s.era >= 4 ? 0.06 : 0) : 0.01 * s.era + (s.era === 3 ? 0.10 : 0))); while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
   s.sparks = s.sparks.filter((k) => k.expires > s.day);
   const reached = REGIONS.filter((r) => s.regions[r.id].reached);
   if (s.sparks.length < 4 && rand(s) < TUNE.sparkP * (1 + m.sparkRate) * Math.min(1, 0.4 + reached.length / 5)) {
