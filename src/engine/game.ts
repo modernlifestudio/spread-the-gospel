@@ -264,7 +264,7 @@ export function tick(s: GameState): void {
   s.drift = clamp(s.drift + driftRate(s, m), 0, 100); s.stats.peakDrift = Math.max(s.stats.peakDrift, s.drift);
   if (s.day % 160 === 0 && rand(s) < 0.5) { const hit = 2 + Math.round(rand(s) * 2); s.drift = clamp(s.drift + hit * (1 - m.driftSlow), 0, 100); news(s, (MISUNDERSTANDING[s.era] ?? MISUNDERSTANDING[3])[Math.floor(rand(s) * 2)]); }
   // 4. Grace: passive income and sparks
-  const avg = regionAvgPct(s); s.graceFrac += (0.02 + 0.06 * avg + m.graceIncome) * TUNE.incomeMul * (pilgrim(s) ? PILGRIM.income * (1 + TUNE.lateIncome * s.era) : 1 + (s.difficulty === 'missionary' ? 0.05 * s.era + (s.era === 3 ? 0.15 : s.era >= 4 ? 0.06 : 0) : 0.01 * s.era + (s.era === 3 ? 0.10 : 0))); while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
+  const avg = regionAvgPct(s); s.graceFrac += (0.02 + 0.06 * avg + m.graceIncome) * TUNE.incomeMul * (pilgrim(s) ? PILGRIM.income * (1 + TUNE.lateIncome * s.era) : 1 + (s.difficulty === 'missionary' ? 0.05 * s.era + (s.era === 3 ? 0.15 : s.era >= 4 ? 0.14 : 0) : 0.01 * s.era + (s.era === 3 ? 0.10 : 0))); while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
   s.sparks = s.sparks.filter((k) => k.expires > s.day);
   const reached = REGIONS.filter((r) => s.regions[r.id].reached);
   if (s.sparks.length < 4 && rand(s) < TUNE.sparkP * (1 + m.sparkRate) * Math.min(1, 0.4 + reached.length / 5)) {
