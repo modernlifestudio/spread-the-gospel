@@ -31,6 +31,9 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export function rand(s: GameState): number { let t = (s.rng = (s.rng + 0x6d2b79f5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 export const dotCount = (r: RegionId) => (REGION_DOTS[r]?.length ?? 0) / 2;
 export const diff = (s: GameState) => DIFFICULTIES.find((d) => d.id === s.difficulty)!;
+/** 19 Dec fixes (Tom): Pilgrim is the gentle level, so prices rise more slowly, Grace comes in faster, Drift rises more slowly and Drift-lowering actions work harder there. Other levels are unchanged (1). */
+const PILGRIM = { tax: 0.6, income: 1.2, drift: 0.85, driftTools: 1.5 };
+const pilgrim = (s: GameState) => s.difficulty === 'pilgrim';
 export const scen = (s: GameState) => SCENARIO_BY_ID[s.scenario];
 
 /** Fractional calendar year at a given tick. */
@@ -63,7 +66,7 @@ export function newGame(o: { origin: string; scenario?: ScenarioId; difficulty?:
   const s: GameState = { v: 4, seed, rng: seed, day: 0, scenario, difficulty: o.difficulty ?? 'missionary', origin: origin.id, grace: 4 + (origin.grace ?? 0), graceFrac: 0, drift: sc.driftStart, tension: sc.calendar ? 20 : 5,
     regions, owned: [], sparks: [], nextSpark: 1, ticker: [], routes: [], pending: null, nextEvent: 70, lastEvent: 0, seenEvents: [], era, eraNotice: null, feastIdx: 0, buff: { amount: 0, until: 0 }, status: 'playing', locked: [], discounts: [], stance: 'steady', stanceDay: -99,
     stats: { sparks: 0, graceEarned: 0, events: 0, peakDrift: sc.driftStart, feasts: 0, missions: 0, eraDays: [0], decisions: [], pushbacks: 0, peakTension: 0, closures: 0, schisms: 0, rivals: 0 } };
-  s.sparks.push({ id: s.nextSpark++, region: origin.region, dot: 0, value: 2, expires: 45, blessed: false }); s.nextEvent = 55;
+  s.sparks.push({ id: s.nextSpark++, region: origin.region, dot: clearDot(s, origin.region, 0), value: 2, expires: 45, blessed: false }); s.nextEvent = 55;
   news(s, 'A small community of believers gathers in ' + origin.city + '. The mission begins.');
   return s;
 }
@@ -79,8 +82,8 @@ export function mods(s: GameState): Mods {
   m.secRes = Math.min(m.secRes, 0.85); m.persRes = Math.min(m.persRes, 0.9); m.driftSlow = Math.min(m.driftSlow, 0.7); m.keep = Math.min(m.keep, 0.8); m.oceanic = Math.min(1, m.oceanic);
   return m;
 }
-/** Price rises with every gift owned and every region lit (success makes everything dearer), halved by a discount won in an event. */
-export function giftCost(s: GameState, id: string): number { const g = GIFT_BY_ID[id]; if (!g) return 999; const c = g.cost + Math.round(s.owned.length * TUNE.ce + litCount(s) * TUNE.litTax); return s.discounts.includes(id) ? Math.ceil(c / 2) : c; }
+/** Price rises with every gift owned and every region lit (success makes everything dearer), halved by a discount won in an event. 19 Dec: on Pilgrim the rise is gentler so later gifts stay affordable. */
+export function giftCost(s: GameState, id: string): number { const g = GIFT_BY_ID[id]; if (!g) return 999; const tax = (pilgrim(s) ? PILGRIM.tax : (s.era >= 3 ? 0.9 : 1)); const c = g.cost + Math.round((s.owned.length * TUNE.ce + litCount(s) * TUNE.litTax) * tax); return s.discounts.includes(id) ? Math.ceil(c / 2) : c; }
 /** Technology gifts need their invention: the era they belong to must have begun. Everything else is unlocked by the state of the world. */
 export function giftEraOpen(s: GameState, id: string): boolean { const g = GIFT_BY_ID[id]; return !!g && (!g.tech || ERA_IDX[g.era] <= s.era); }
 export function bestFaith(s: GameState): number { return Math.max(...REGIONS.map((r) => s.regions[r.id].f)); }
@@ -104,13 +107,13 @@ export function giftAvailable(s: GameState, id: string): boolean { const g = GIF
 export function canBuy(s: GameState, id: string): boolean { return s.status === 'playing' && !s.owned.includes(id) && giftAvailable(s, id) && s.grace >= giftCost(s, id); }
 export function buy(s: GameState, id: string): boolean {
   if (!canBuy(s, id)) return false; const g = GIFT_BY_ID[id]; s.grace -= giftCost(s, id); s.owned.push(id);
-  if (g.driftNow) s.drift = clamp(s.drift + g.driftNow, 0, 100);
+  if (g.driftNow) s.drift = clamp(s.drift + g.driftNow * (g.driftNow < 0 && pilgrim(s) ? PILGRIM.driftTools : 1), 0, 100);
   if (g.excl) for (const o of GIFTS) if (o.excl === g.excl && o.id !== id) news(s, o.name + ' is closed off by this choice.');
   news(s, g.name + ' takes root across the mission.'); return true;
 }
 export function workLevel(s: GameState, id: string): number { return s.works?.[id] ?? 0; }
 export function workMax(s: GameState): number { return Math.min(10, 2 + 2 * s.era); }
-export function workCost(s: GameState, id: string): number { const w = WORKS.find((x) => x.id === id)!; return w.base + workLevel(s, id) * TUNE.workStep + Math.round(litCount(s) * TUNE.litTax); }
+export function workCost(s: GameState, id: string): number { const w = WORKS.find((x) => x.id === id)!; return w.base + Math.round((workLevel(s, id) * TUNE.workStep + litCount(s) * TUNE.litTax) * (pilgrim(s) ? PILGRIM.tax : (s.era >= 3 ? 0.9 : 1))); }
 export function canWork(s: GameState, id: string): boolean { return s.status === 'playing' && workLevel(s, id) < workMax(s) && s.grace >= workCost(s, id); }
 export function buyWork(s: GameState, id: string): boolean { if (!canWork(s, id)) return false; s.grace -= workCost(s, id); (s.works ??= {})[id] = workLevel(s, id) + 1; news(s, WORKS.find((x) => x.id === id)!.name + ' reaches level ' + s.works[id] + '.'); return true; }
 export function regionAvgPct(s: GameState): number { let p = 0, t = 0; for (const r of REGIONS) { p += s.regions[r.id].f * r.pop; t += r.pop; } return p / t; }
@@ -118,7 +121,7 @@ export const litCount = (s: GameState) => REGIONS.filter((r) => s.regions[r.id].
 export function receptivity(s: GameState, id: RegionId, m = mods(s)): number { const r = REGION_BY_ID[id]; const sec = r.secular * eraOf(s).secScale; return clamp((1 - sec * (1 - m.secRes)) * (1 + m.poor * (1 - r.wealth) + m.rich * r.wealth), 0.05, 2.5); }
 export function driftRate(s: GameState, m = mods(s)): number {
   const sc = scen(s); const g = regionAvgPct(s); const e = eraOf(s);
-  return (sc.eraDrift?.[s.era] ?? e.driftBase) * TUNE.db * (1 + TUNE.driftFaith * g) * sc.driftMult * diff(s).driftMult * (1 - m.driftSlow) * (1 + TUNE.oppDrift * s.tension / 100);
+  return (sc.eraDrift?.[s.era] ?? e.driftBase) * TUNE.db * (1 + TUNE.driftFaith * g) * sc.driftMult * diff(s).driftMult * (pilgrim(s) ? PILGRIM.drift : 1) * (1 - m.driftSlow) * (1 + TUNE.oppDrift * s.tension / 100);
 }
 /** Opposition tiers, like a cure that only gets funded once the world notices you. */
 export function oppTier(s: GameState): { n: 0 | 1 | 2 | 3; name: string; line: string } {
@@ -141,7 +144,7 @@ export const TUNE = { driftFaith: 1, db: 0.72, ce: 0.85, plantDrift: 4, plantF: 
   closedG: 0.4, warG: 0.25, schismG: 0.5, warLoss: 0.0018, neighbourBonus: 0.07,
   /** Extra growth per era so Christendom still lights its first regions under pressure. */ eraG: [1.1, 1.3, 1, 1, 1] as number[],
   /** Build 7: success tax on prices, Drift acceleration from Opposition (like cure funding rising with severity), stance, and the chances of dynamic border closures, schisms and rival movements. */
-  litTax: 1, oppDrift: 0.3, litNotice: 5, boldSpread: 0.25, boldNotice: 0.7, quietSpread: 0.25, closeP: 0.003, schismP: 0.0003, rivalP: 0.0004, graceScale: 0.3, sparkP: 0.055, incomeMul: 0.75, workStep: 5, vigilF: 0.012, vigilRel: 0.05, vigilNotice: 1.5 };
+  litTax: 1, oppDrift: 0.3, litNotice: 5, boldSpread: 0.25, boldNotice: 0.7, quietSpread: 0.25, closeP: 0.003, schismP: 0.0003, rivalP: 0.0004, graceScale: 0.3, sparkP: 0.055, incomeMul: 0.75, lateIncome: 0.08, workStep: 5, vigilF: 0.012, vigilRel: 0.05, vigilNotice: 1.5 };
 /** Opposition build-up by era: Roman persecution, rival empires, totalitarian regimes, digital controls, surveillance. */
 const ERA_TENSION = [1.1, 1, 1.25, 1.05, 1];
 /** Decision log: ticks at which the player faced an event or era card (for pacing checks). */
@@ -151,7 +154,7 @@ function seaOk(a: RegionId, b: RegionId, m: Mods) { const A = REGION_BY_ID[a], B
 
 // Regional Missions
 /** Planting in a hostile land costs more; every mission makes the next a little dearer. */
-export function missionCost(s: GameState, k: MissionId, id?: RegionId): number { if (k === 'vigil') return 0; if (k === 'lielow') return 1 + Math.floor(s.era / 2); const extra = k === 'plant' && id ? Math.round(REGION_BY_ID[id].hostility * 6) : 0; return MISSIONS[k].base + extra + Math.floor(s.stats.missions * TUNE.missionScale); }
+export function missionCost(s: GameState, k: MissionId, id?: RegionId): number { if (k === 'vigil') return 0; if (k === 'lielow') return 1 + Math.floor(s.era / 2); const extra = k === 'plant' && id ? Math.round(REGION_BY_ID[id].hostility * 6) : 0; return MISSIONS[k].base + extra + Math.floor(s.stats.missions * TUNE.missionScale * (pilgrim(s) ? PILGRIM.tax : (s.era >= 3 ? 0.9 : 1))); }
 export function canPlant(s: GameState, id: RegionId, m = mods(s)): boolean {
   if (s.regions[id].reached || s.regions[id].closed > 0 || s.regions[id].war > 0) return false; const r = REGION_BY_ID[id];
   return REGIONS.some((o) => { const so = s.regions[o.id]; if (!so.reached || so.f < 0.02 || so.closed > 0) return false; return o.neighbours.includes(id) || seaOk(o.id, id, m) || (m.air > 0 && o.air && r.air) || m.digital > 0; });
@@ -170,14 +173,14 @@ export function missionAvailable(s: GameState, k: MissionId, id: RegionId): bool
 export function canMission(s: GameState, k: MissionId, id: RegionId): boolean { return missionAvailable(s, k, id) && s.grace >= missionCost(s, k, id); }
 export function runMission(s: GameState, k: MissionId, id: RegionId): boolean {
   if (!canMission(s, k, id)) return false; s.grace -= missionCost(s, k, id); if (k !== 'vigil' && k !== 'lielow') s.stats.missions++; const st = s.regions[id]; const r = REGION_BY_ID[id];
-  if (k === 'plant') { st.reached = true; st.f = Math.max(st.f, TUNE.plantF); const from = REGIONS.find((o) => s.regions[o.id].reached && o.id !== id && o.neighbours.includes(id)) ?? REGIONS.find((o) => s.regions[o.id].reached && o.id !== id)!; s.routes.unshift({ from: from.id, to: id, kind: 'mission', day: s.day }); if (s.routes.length > 20) s.routes.length = 20; if (TUNE.plantDrift) s.drift = clamp(s.drift - TUNE.plantDrift, 0, 100); addNotice(s, 3 + r.hostility * 10); news(s, 'Missionaries plant the first community in ' + r.name + '.'); }
+  if (k === 'plant') { st.reached = true; st.f = Math.max(st.f, TUNE.plantF); const from = REGIONS.find((o) => s.regions[o.id].reached && o.id !== id && o.neighbours.includes(id)) ?? REGIONS.find((o) => s.regions[o.id].reached && o.id !== id)!; s.routes.unshift({ from: from.id, to: id, kind: 'mission', day: s.day }); if (s.routes.length > 20) s.routes.length = 20; if (TUNE.plantDrift) s.drift = clamp(s.drift - TUNE.plantDrift * (pilgrim(s) ? PILGRIM.driftTools : 1), 0, 100); addNotice(s, 3 + r.hostility * 10); news(s, 'Missionaries plant the first community in ' + r.name + '.'); }
   else if (k === 'boost') { st.boostUntil = s.day + MISSIONS.boost.days; addNotice(s, 1 + r.hostility * 5); news(s, 'A Local Mission Boost fires up the faithful in ' + r.name + '.'); }
   else if (k === 'peace') { st.war = 0; st.schism = 0; addTension(s, -18); news(s, 'Peace envoys travel to ' + r.name + '. Tempers cool.'); }
   else if (k === 'debate') { st.rival = 0; st.f = clamp(st.f + 0.02, 0.001, 0.995); addTension(s, 2); news(s, 'Honest answers win back the curious in ' + r.name + '.'); }
   else if (k === 'vigil') { st.vigilDay = s.day + MISSIONS.vigil.days; st.f = clamp(st.f + Math.min(TUNE.vigilF, st.f * TUNE.vigilRel) * (1 - r.hostility * 0.5), 0.001, 0.995); addNotice(s, TUNE.vigilNotice + r.hostility * 6); news(s, 'A candlelit vigil draws crowds in ' + r.name + '.'); }
   else if (k === 'lielow') { s.lowDay = s.day + MISSIONS.lielow.days; addTension(s, -7); st.f = clamp(st.f - 0.01, 0.001, 0.995); s.drift = clamp(s.drift + 1.5, 0, 100); news(s, 'Believers lie low. The authorities lose interest for now.'); }
   else if (k === 'open') { st.closed = 0; addTension(s, 4); news(s, 'Patient diplomacy reopens the borders of ' + r.name + '.'); }
-  else { st.persecution = 0; st.shieldUntil = s.day + MISSIONS.shield.days; if (TUNE.shieldDrift) s.drift = clamp(s.drift - TUNE.shieldDrift, 0, 100); addTension(s, -3); news(s, 'A Persecution Shield protects believers in ' + r.name + '.'); }
+  else { st.persecution = 0; st.shieldUntil = s.day + MISSIONS.shield.days; if (TUNE.shieldDrift) s.drift = clamp(s.drift - TUNE.shieldDrift * (pilgrim(s) ? PILGRIM.driftTools : 1), 0, 100); addTension(s, -3); news(s, 'A Persecution Shield protects believers in ' + r.name + '.'); }
   return true;
 }
 
@@ -260,12 +263,12 @@ export function tick(s: GameState): void {
   s.drift = clamp(s.drift + driftRate(s, m), 0, 100); s.stats.peakDrift = Math.max(s.stats.peakDrift, s.drift);
   if (s.day % 160 === 0 && rand(s) < 0.5) { const hit = 2 + Math.round(rand(s) * 2); s.drift = clamp(s.drift + hit * (1 - m.driftSlow), 0, 100); news(s, (MISUNDERSTANDING[s.era] ?? MISUNDERSTANDING[3])[Math.floor(rand(s) * 2)]); }
   // 4. Grace: passive income and sparks
-  const avg = regionAvgPct(s); s.graceFrac += (0.02 + 0.06 * avg + m.graceIncome) * TUNE.incomeMul; while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
+  const avg = regionAvgPct(s); s.graceFrac += (0.02 + 0.06 * avg + m.graceIncome) * TUNE.incomeMul * (pilgrim(s) ? PILGRIM.income * (1 + TUNE.lateIncome * s.era) : 1); while (s.graceFrac >= 1) { s.graceFrac -= 1; addGrace(s, 1); }
   s.sparks = s.sparks.filter((k) => k.expires > s.day);
   const reached = REGIONS.filter((r) => s.regions[r.id].reached);
   if (s.sparks.length < 4 && rand(s) < TUNE.sparkP * (1 + m.sparkRate) * Math.min(1, 0.4 + reached.length / 5)) {
     const r = pickWeighted(s, reached, (x) => 0.3 + s.regions[x.id].f);
-    if (r) { const blessed = rand(s) < 0.1; s.sparks.push({ id: s.nextSpark++, region: r.id, dot: litDotIndex(s, r.id), value: (blessed ? 5 : 2) + m.sparkValue, expires: s.day + 30, blessed }); }
+    if (r) { const blessed = rand(s) < 0.1; s.sparks.push({ id: s.nextSpark++, region: r.id, dot: sparkDot(s, r.id), value: (blessed ? 5 : 2) + m.sparkValue, expires: s.day + 30, blessed }); }
   }
   // 5. Feasts
   for (const f of feastsToday(s)) {
@@ -300,6 +303,31 @@ const MISUNDERSTANDING = [
   ['Endless entertainment crowds out silence', 'Feeds fill with scorn for believers'],
 ];
 export function litDotIndex(s: GameState, id: RegionId): number { const n = dotCount(id); const lit = Math.max(1, Math.floor(n * s.regions[id].f)); return Math.floor(rand(s) * Math.min(n, lit)); }
+/** Region percentage labels are drawn over the map: a reached region's label sits just above its centre dot (52x22 pt), an unreached one's is a 22 pt dot on it.
+ * Map units per screen point depend on screen size, so clear space is checked at the smallest scale the game uses (about 0.5 on a small phone). */
+const LABEL_UNIT = 1 / 0.5;
+const SORTED_DOTS: Partial<Record<RegionId, [number, number][]>> = {};
+/** Dots of a region sorted from its centre outwards, the same order the map draws and indexes them in (src/ui/atlas.ts). */
+function geoDots(id: RegionId): [number, number][] { return (SORTED_DOTS[id] ??= (() => { const f = REGION_DOTS[id] ?? []; const pts: [number, number][] = []; for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]); const cx = pts.reduce((a, p) => a + p[0], 0) / (pts.length || 1), cy = pts.reduce((a, p) => a + p[1], 0) / (pts.length || 1); return pts.sort((a, b) => (a[0] - cx) ** 2 + (a[1] - cy) ** 2 - ((b[0] - cx) ** 2 + (b[1] - cy) ** 2)); })()); }
+export function sparkClearOfLabels(s: GameState, region: RegionId, dot: number): boolean {
+  const pts = geoDots(region); const d = pts[Math.min(dot, pts.length - 1)]; if (!d) return true; const rad = 17;
+  for (const r of REGIONS) { const c = geoDots(r.id)[0]; if (!c) continue; const reached = s.regions[r.id].reached;
+    const w = (reached ? 52 : 22) * LABEL_UNIT, h = 22 * LABEL_UNIT; const left = c[0] - w / 2, top = reached ? c[1] - 36 * LABEL_UNIT : c[1] - h / 2;
+    const ix = Math.min(d[0] + rad, left + w) - Math.max(d[0] - rad, left), iy = Math.min(d[1] + rad, top + h) - Math.max(d[1] - rad, top);
+    if (ix > 0 && iy > 0) return false; }
+  return true;
+}
+/** Picks a lit dot for a new Spark, preferring one that is not hidden behind any region percentage label.
+ * Uses the same single random draw as before, so the rest of the simulation is unchanged; if that dot is covered, the nearest clear lit dot is used instead. */
+export function sparkDot(s: GameState, id: RegionId): number { return clearDot(s, id, litDotIndex(s, id)); }
+/** Moves a Spark from the given dot to the nearest dot clear of the region labels, without drawing any random number. */
+function clearDot(s: GameState, id: RegionId, first: number): number { if (sparkClearOfLabels(s, id, first)) return first;
+  const n = dotCount(id); const lit = Math.min(n, Math.max(1, Math.floor(n * s.regions[id].f)));
+  for (let d = 1; d < n; d++) for (const i of [first + d, first - d]) if (i >= 0 && i < lit && sparkClearOfLabels(s, id, i)) return i;
+  // Nothing lit is clear yet: use the dot of the region nearest the first pick that is clear of labels, otherwise keep the first pick.
+  for (let d = 1; d < n; d++) for (const i of [first + d, first - d]) if (i >= 0 && i < n && sparkClearOfLabels(s, id, i)) return i;
+  return first;
+}
 const eraId = (s: GameState) => ERAS[s.era].id;
 function dueHistoric(s: GameState): EventDef | undefined {
   const y = yearOf(s); const sy = scen(s).startYear;
@@ -314,7 +342,10 @@ function pickEvent(s: GameState): EventDef | undefined {
 function pickPushback(s: GameState): EventDef | undefined {
   if (!hostileTargets(s).length) return undefined;
   const pool = EVENTS.filter((e) => e.push && e.eras.includes(eraId(s))); if (!pool.length) return undefined;
-  const fresh = pool.filter((e) => !s.seenEvents.includes(e.id)); const from = fresh.length ? fresh : pool; return from[Math.floor(rand(s) * from.length)];
+  const fresh = pool.filter((e) => !s.seenEvents.includes(e.id));
+  // 19 Dec: once every opposing-force card of this era has been seen, the one just shown is left out, so it never repeats back to back.
+  const last = s.seenEvents[s.seenEvents.length - 1]; const older = pool.filter((e) => e.id !== last);
+  const from = fresh.length ? fresh : older.length ? older : pool; if (!from.length) return undefined; return from[Math.floor(rand(s) * from.length)];
 }
 function hostileTargets(s: GameState) { return REGIONS.filter((r) => { const st = s.regions[r.id]; return st.reached && st.f > 0.02 && r.hostility >= 0.15 && st.closed === 0 && st.war === 0; }); }
 function eventTarget(s: GameState, e: EventDef): RegionId | undefined {
