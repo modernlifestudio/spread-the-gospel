@@ -4,7 +4,7 @@
     "slug": "spread-the-gospel",
     "scheme": "spreadthegospel",
     "owner": "modern-life-studio",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.modernlifestudio.spreadthegospel",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "supportsTablet": false,
       "usesNonExemptEncryption": false,
       "infoPlist": {
@@ -54,6 +54,9 @@
             ]
           }
         ]
+      },
+      "entitlements": {
+        "com.apple.developer.game-center": true
       }
     },
     "android": {

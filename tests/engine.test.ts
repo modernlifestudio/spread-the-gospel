@@ -153,7 +153,7 @@ describe('app shell', () => {
     const text = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n').toLowerCase();
     for (const bad of ['lux mundi', 'luxmundi', 'lux-mundi', 'plague', 'virus', 'infect', 'pandemic', 'pathogen', 'contagion', 'artificial intelligence']) expect(text).not.toContain(bad);
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
-    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.0'); expect(app.ios.buildNumber).toBe('9'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
+    expect(app.name).toBe('Spread the Gospel'); expect(app.version).toBe('1.0.2'); expect(app.ios.buildNumber).toBe('11'); expect(app.ios.bundleIdentifier).toBe('com.modernlifestudio.spreadthegospel');
     const appTsx = fs.readFileSync('App.tsx', 'utf8'); expect(appTsx).toContain('Christian World Strategy Game'); expect(appTsx).toContain('era-banner'); expect(appTsx).toContain('era-unlocked');
   });
   it('ships an opaque 1024x1024 app icon', () => {

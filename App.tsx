@@ -9,6 +9,7 @@ import { Audio } from 'expo-av';
 import { C, SERIF } from './src/ui/theme';
 import { GEO, MAP_H, MAP_W, dotsPath, litColour } from './src/ui/atlas';
 import * as E from './src/engine/game';
+import { authenticateGameCenter, openGameCenterDashboard, setGameCenterAccessPoint, syncGameCenter } from './src/ui/gameCenter';
 import { WORKS, DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type MissionId, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
 import { campaignLocked, canStart } from './src/engine/entitlements';
 import { fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, restorePurchases } from './src/ui/iap';
@@ -90,12 +91,15 @@ function Root() {
     if (screen !== 'game' || paused) return;
     const id = setInterval(() => { const s = gRef.current; if (!s) return; const before = s.status; const lit = E.litCount(s); E.tick(s);
       if (E.litCount(s) > lit) { play('bless'); buzz('success'); }
-      if (s.day % 15 === 0 || s.pending || s.eraNotice !== null) { saveRun(s); if (s.eraNotice !== null) { play('bless'); buzz('success'); } }
+      if (s.day % 15 === 0 || s.pending || s.eraNotice !== null) { saveRun(s); syncGameCenter(s).catch(() => undefined); if (s.eraNotice !== null) { play('bless'); buzz('success'); } }
       if (s.status !== before) finish(s); redraw(); }, E.TICK_MS[speed === 2 ? 2 : 1]);
     return () => clearInterval(id);
   }, [screen, paused, speed]);
+  useEffect(() => { authenticateGameCenter().then((ok) => { if (ok) setGameCenterAccessPoint(true); }).catch(() => undefined); }, []);
+  useEffect(() => { setGameCenterAccessPoint(screen === 'title' && !sheet); }, [screen, sheet]);
   useEffect(() => { const sub = AppState.addEventListener('change', (st) => { if (st !== 'active' && gRef.current) { saveRun(gRef.current); setSpeed(0); } }); return () => sub.remove(); }, []);
   const finish = (s: E.GameState) => {
+    syncGameCenter(s).catch(() => undefined);
     saveRun(null); setSaved(null);
     updateMeta((m) => { const won = s.status === 'won'; const saints = won ? Array.from(new Set([...m.saints, ...REGIONS.map((r) => r.patron)])) : Array.from(new Set([...m.saints, ...REGIONS.filter((r) => s.regions[r.id].lit).map((r) => r.patron)]));
       return { ...m, played: m.played + 1, wins: m.wins + (won ? 1 : 0), winsBy: won ? { ...m.winsBy, [s.difficulty]: (m.winsBy[s.difficulty] ?? 0) + 1 } : m.winsBy, best: Math.max(m.best, E.score(s)), bestDays: won ? Math.min(m.bestDays ?? 99999, s.day) : m.bestDays, saints }; });
@@ -104,8 +108,8 @@ function Root() {
   const start = (origin?: string) => { if (!canStart(setup.scenario, setup.difficulty, full)) { setSheet({ k: 'unlock' }); return; } const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
   const resume = () => { if (!saved) return; gRef.current = saved; setSpeed(0); setScreen('game'); redraw(); };
   const spark = (id: number) => { const s = gRef.current; if (!s) return; const k = s.sparks.find((x) => x.id === id); const v = E.collectSpark(s, id); if (v) { play(k?.blessed ? 'bless' : 'chime'); buzz('light'); flash('+' + v + ' Grace'); redraw(); } };
-  const buyWork = (id: string) => { const s = gRef.current; if (s && E.buyWork(s, id)) { play('bless'); buzz('success'); saveRun(s); redraw(); } };
-  const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { play('bless'); buzz('success'); saveRun(s); redraw(); } };
+  const buyWork = (id: string) => { const s = gRef.current; if (s && E.buyWork(s, id)) { play('bless'); buzz('success'); saveRun(s); syncGameCenter(s).catch(() => undefined); redraw(); } };
+  const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { play('bless'); buzz('success'); saveRun(s); syncGameCenter(s).catch(() => undefined); redraw(); } };
   const onEra = () => { const s = gRef.current; if (s) { E.dismissEra(s); saveRun(s); redraw(); } };
   const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
   const setStance = (x: E.Stance) => { const s = gRef.current; if (s && E.setStance(s, x)) { buzz('light'); saveRun(s); redraw(); } };
@@ -117,7 +121,7 @@ function Root() {
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
   const overlay = sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(null)} onLegal={openLegal} /> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
-    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={share} onRate={rate} onContact={contact} /> : <Legal doc={sheet.doc} />}
+    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={share} onRate={rate} onContact={contact} onGameCenter={async () => { const ok = await openGameCenterDashboard('default'); if (!ok) flash('Sign in to Game Center in iOS Settings to view achievements and leaderboards'); }} /> : <Legal doc={sheet.doc} />}
   </SheetView> : null;
 
   if (screen !== 'game' || !g) return (<SafeAreaView style={{ flex: 1, backgroundColor: C.parchment }}><StatusBar style="dark" />
@@ -144,7 +148,7 @@ function Root() {
         <View style={{ marginTop: 6, backgroundColor: C.white, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: C.line }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T s={11} b c={C.sub}>{'SECULAR DRIFT \u00b7 LIGHT 14 TO ' + pct(E.diff(g).target)}</T><T s={11} b c={g.drift > 75 ? C.danger : C.sub} testID="drift-value">{Math.round(g.drift) + ' / 100'}</T></View>
           <Bar v={g.drift / 100} colour={g.drift > 75 ? C.danger : C.drift} h={7} testID="drift-bar" />
-          <T s={10} c={C.sub} mt={2} n={1} testID="drift-help">Lower it: Plant a Mission, Persecution Shield, Mercy gifts.</T>
+          <T s={10} c={C.sub} mt={2} testID="drift-help">Lower it: Plant a Mission, Persecution Shield, Mercy gifts.</T>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><T s={11} b c={C.sub}>OPPOSITION</T><T s={11} b c={g.tension >= 50 ? C.danger : C.sub} testID="opposition-value">{E.oppTier(g).name + ' \u00b7 ' + Math.round(g.tension) + ' / 100'}</T></View>
           <Bar v={g.tension / 100} colour={g.tension >= 50 ? C.danger : '#8C6D5A'} h={6} testID="opposition-bar" />
           {(() => { const c = REGIONS.filter((r) => g.regions[r.id].closed > 0).length, w = REGIONS.filter((r) => g.regions[r.id].war > 0).length, sc = REGIONS.filter((r) => g.regions[r.id].schism > 0).length, rv = REGIONS.filter((r) => g.regions[r.id].rival > 0).length; const bits = [c ? c + ' closed' : '', w ? w + ' at war' : '', sc ? sc + ' in schism' : '', rv ? rv + ' rival' + (rv > 1 ? 's' : '') : ''].filter(Boolean); return <T s={11} b c={bits.length ? C.danger : C.sub} mt={3} testID="forces-line">{bits.length ? 'Opposing forces: ' + bits.join(' \u00b7 ') : E.oppTier(g).line}</T>; })()}
@@ -274,12 +278,12 @@ function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () 
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
-function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; full: boolean; onUnlock: () => void; onRestore: () => Promise<string>; onShare: () => void; onRate: () => void; onContact: () => void }) {
+function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; full: boolean; onUnlock: () => void; onRestore: () => Promise<string>; onShare: () => void; onRate: () => void; onContact: () => void; onGameCenter: () => void }) {
   const Toggle = (q: { label: string; on: boolean; k: 'sound' | 'haptics' }) => <Pressable testID={'toggle-' + q.k} onPress={() => p.setMeta((m) => ({ ...m, [q.k]: !m[q.k] }))} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 }}><T b>{q.label}</T><View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: q.on ? C.gold : '#D5D0C4', padding: 3, alignItems: q.on ? 'flex-end' : 'flex-start' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white }} /></View></Pressable>;
   return <>
     <Card><Toggle label="Sound" on={p.meta.sound} k="sound" /><Toggle label="Haptics" on={p.meta.haptics} k="haptics" /></Card>
     <UnlockCard full={p.full} onUnlock={p.onUnlock} onRestore={p.onRestore} />
-    <Card><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
+    <Card><Btn kind="quiet" small testID="game-center" label="Game Center" onPress={p.onGameCenter} /><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
     <Card><Btn kind="quiet" small testID="privacy" label="Privacy Policy" onPress={() => p.onLegal('privacy')} /><Btn kind="quiet" small testID="terms" label="Terms of Use" onPress={() => p.onLegal('terms')} /><Btn kind="quiet" small testID="contact" label={'Contact \u00b7 ' + SUPPORT.email} onPress={p.onContact} /></Card>
     <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel ' + BUILD_LABEL + ' \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
   </>;
