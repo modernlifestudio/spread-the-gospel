@@ -15,6 +15,8 @@ import { campaignLocked, canStart } from './src/engine/entitlements';
 import { fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, restorePurchases } from './src/ui/iap';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
 
+/** App Store page added to shared results so a share leads straight to the App Store. */
+const APP_STORE_LINK = 'https://apps.apple.com/app/id6846736972';
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
 type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock' };
 const BUILD_LABEL = '1.0.0 (9)';
@@ -114,8 +116,9 @@ function Root() {
   const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
   const setStance = (x: E.Stance) => { const s = gRef.current; if (s && E.setStance(s, x)) { buzz('light'); saveRun(s); redraw(); } };
   const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { buzz('light'); saveRun(s); redraw(); } };
-  const share = async () => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; try { await Share.share({ message: msg }); } catch { flash('Sharing is not available here'); } };
-  const rate = async () => { try { if (await StoreReview.isAvailableAsync()) { await StoreReview.requestReview(); return; } } catch { /* fall through */ } const url = StoreReview.storeUrl(); if (url) Linking.openURL(url).catch(() => undefined); else flash('Thank you! Rating opens once Spread the Gospel is on the App Store'); };
+  const share = async () => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; try { await Share.share({ message: msg + '\n' + APP_STORE_LINK }); } catch { flash('Sharing is not available here'); } };
+  // Rate opens the App Store write-review page directly (Tom, 22 Dec 2026). The automatic prompt after the first win is unchanged.
+  const rate = () => Linking.openURL('https://apps.apple.com/app/id6846736972?action=write-review').catch(() => flash('Please rate us on the App Store.'));
   const openLegal = (d: 'privacy' | 'terms') => Linking.openURL(d === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined);
   const contact = () => Linking.openURL('mailto:' + SUPPORT.email + '?subject=Spread%20the%20Gospel').catch(() => flash(SUPPORT.email));
 
