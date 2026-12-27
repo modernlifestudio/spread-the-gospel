@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View, AppState, type DimensionValue } from 'react-native';
+import { AppState, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View, type DimensionValue } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Circle, G, Path, Rect, Line } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
-import * as StoreReview from 'expo-store-review';
 import { Audio } from 'expo-av';
 import { C, SERIF } from './src/ui/theme';
 import { GEO, MAP_H, MAP_W, dotsPath, litColour } from './src/ui/atlas';
@@ -14,6 +13,11 @@ import { WORKS, DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, 
 import { campaignLocked, canStart } from './src/engine/entitlements';
 import { fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, restorePurchases } from './src/ui/iap';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
+import * as GR from './src/ui/growth';
+import { askNotificationPermission, cancelReminders, growthStore, listenForReminderTaps, notificationPermission, openCrossLinkApp, openSystemSettings, openWebLink, requestNativeReview, scheduleWeeklyReminder } from './src/ui/growthNative';
+
+const REMINDER_TITLE = 'Spread the Gospel';
+const REMINDER_BODY = 'Your mission is waiting. Continue carrying the light to every region.';
 
 /** App Store page added to shared results so a share leads straight to the App Store. */
 const APP_STORE_LINK = 'https://apps.apple.com/app/id6846736972';
@@ -70,18 +74,27 @@ export default function App() { return <SafeAreaProvider><Root /></SafeAreaProvi
 function Root() {
   const [meta, setMeta] = useState<Meta>(DEFAULT_META); const [ready, setReady] = useState(false);
   const [screen, setScreen] = useState<'title' | 'setup' | 'game'>('title');
-  const [saved, setSaved] = useState<E.GameState | null>(null);
+  const [saved, setSavedState] = useState<E.GameState | null>(null); const setSaved = (v: E.GameState | null) => { savedRef.current = v; setSavedState(v); };
   const gRef = useRef<E.GameState | null>(null); const [, setFrame] = useState(0); const redraw = () => setFrame((n) => n + 1);
   const [speed, setSpeed] = useState<0 | 1 | 2>(1); const [mapH, setMapH] = useState(0); const [sheet, setSheet] = useState<Sheet>(null); const [tutorial, setTutorial] = useState(-1);
   const [setup, setSetup] = useState<{ scenario: ScenarioId; difficulty: Difficulty; origin: string }>({ scenario: 'campaign', difficulty: 'missionary', origin: 'jerusalem' });
   const [toast, setToast] = useState<string | null>(null); const sounds = useRef<{ chime?: Audio.Sound; bless?: Audio.Sound }>({});
   const metaRef = useRef(meta); metaRef.current = meta;
   const [full, setFull] = useState(false); const [price, setPrice] = useState<string | null>(null);
+  const [growth, setGrowth] = useState<GR.GrowthState | null>(null); const growthRef = useRef<GR.GrowthState | null>(null);
+  const [growthReady, setGrowthReady] = useState(false); const [moreApps, setMoreApps] = useState(false); const [reminderNote, setReminderNote] = useState<string | null>(null);
+  const pendingLink = useRef<string | null>(null); const linkArrived = useRef(false); const savedRef = useRef<E.GameState | null>(null);
+  const screenRef = useRef(screen); screenRef.current = screen; const tutorialRef = useRef(tutorial); tutorialRef.current = tutorial;
+  const updateGrowth = (fn: (g: GR.GrowthState) => GR.GrowthState) => { const cur = growthRef.current; if (!cur) return; const n = fn(cur); if (n === cur) return; growthRef.current = n; setGrowth(n); GR.saveGrowth(growthStore, n); };
+  const trackGrowth = (name: GR.AnalyticsEventName, props?: GR.AnalyticsProps) => updateGrowth((g) => GR.track(g, name, Date.now(), props));
   useEffect(() => { loadEntitlements().then((e) => setFull(e.fullUnlock)).catch(() => undefined); fetchProduct().then((p) => setPrice(p?.price ?? null)).catch(() => undefined);
     return listenForPurchases((e) => { setFull(e.fullUnlock); redraw(); }); }, []);
-  const buyUnlock = async () => { const r = await purchaseFullUnlock(); setFull(r.entitlements.fullUnlock); if (r.ok) { buzz('success'); play('bless'); redraw(); } return r.message; };
+  const buyUnlock = async () => { const r = await purchaseFullUnlock(); setFull(r.entitlements.fullUnlock); if (r.ok) { trackGrowth('purchase', { product: 'full_unlock' }); buzz('success'); play('bless'); redraw(); } return r.message; };
   const restoreUnlock = async () => { const r = await restorePurchases(); setFull(r.entitlements.fullUnlock); if (r.ok) redraw(); return r.message; };
-  useEffect(() => { (async () => { const [m, r] = await Promise.all([loadMeta(), loadRun()]); setMeta(m); setSaved(r); setReady(true);
+  useEffect(() => { (async () => { const [m, r, gs] = await Promise.all([loadMeta(), loadRun(), GR.loadGrowth(growthStore)]); setMeta(m); setSaved(r); savedRef.current = r; setReady(true);
+    const existing = !!r || m.played > 0 || m.tutorialDone || m.wins > 0;
+    const g0 = GR.startSession(gs, Date.now(), existing, m.rated); growthRef.current = g0; setGrowth(g0); GR.saveGrowth(growthStore, g0); setGrowthReady(true);
+    if (m.tutorialDone) updateGrowth((g) => GR.markOnboardingComplete(g, Date.now()));
     try { const [a, b] = await Promise.all([Audio.Sound.createAsync(require('./assets/chime.wav')), Audio.Sound.createAsync(require('./assets/bless.wav'))]); sounds.current = { chime: a.sound, bless: b.sound }; } catch { /* audio unavailable */ } })(); }, []);
   const updateMeta = (fn: (m: Meta) => Meta) => { const n = fn(metaRef.current); setMeta(n); saveMeta(n); };
   const play = (k: 'chime' | 'bless') => { if (!metaRef.current.sound) return; const s = sounds.current[k]; if (s) s.replayAsync().catch(() => undefined); };
@@ -105,7 +118,8 @@ function Root() {
     saveRun(null); setSaved(null);
     updateMeta((m) => { const won = s.status === 'won'; const saints = won ? Array.from(new Set([...m.saints, ...REGIONS.map((r) => r.patron)])) : Array.from(new Set([...m.saints, ...REGIONS.filter((r) => s.regions[r.id].lit).map((r) => r.patron)]));
       return { ...m, played: m.played + 1, wins: m.wins + (won ? 1 : 0), winsBy: won ? { ...m.winsBy, [s.difficulty]: (m.winsBy[s.difficulty] ?? 0) + 1 } : m.winsBy, best: Math.max(m.best, E.score(s)), bestDays: won ? Math.min(m.bestDays ?? 99999, s.day) : m.bestDays, saints }; });
-    if (s.status === 'won' && !metaRef.current.rated) { updateMeta((m) => ({ ...m, rated: true })); setTimeout(() => { StoreReview.isAvailableAsync().then((ok) => (ok ? StoreReview.requestReview() : undefined)).catch(() => undefined); }, 2500); }
+    // The automatic review prompt now waits for the growth-standard guards (milestone, 3rd session, 3 per 365 days).
+    if (s.status === 'won') updateGrowth((g) => GR.markReviewMilestone(g));
   };
   const start = (origin?: string) => { if (!canStart(setup.scenario, setup.difficulty, full)) { setSheet({ k: 'unlock' }); return; } const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
   const resume = () => { if (!saved) return; gRef.current = saved; setSpeed(0); setScreen('game'); redraw(); };
@@ -116,21 +130,108 @@ function Root() {
   const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
   const setStance = (x: E.Stance) => { const s = gRef.current; if (s && E.setStance(s, x)) { buzz('light'); saveRun(s); redraw(); } };
   const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { buzz('light'); saveRun(s); redraw(); } };
-  const share = async () => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; try { await Share.share({ message: msg + '\n' + APP_STORE_LINK }); } catch { flash('Sharing is not available here'); } };
+  const share = async (placement: 'result' | 'map' | 'settings' = 'settings') => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : placement === 'map' && s ? 'My world map in Spread the Gospel: ' + E.litCount(s) + ' of 14 regions illuminated so far. Can you illuminate every region?' : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; trackGrowth('share_tap', { placement }); try { await Share.share({ message: GR.shareMessage(msg, placement) }); } catch { flash('Sharing is not available here'); } };
   // Rate opens the App Store write-review page directly (Tom, 22 Dec 2026). The automatic prompt after the first win is unchanged.
   const rate = () => Linking.openURL('https://apps.apple.com/app/id6846736972?action=write-review').catch(() => flash('Please rate us on the App Store.'));
   const openLegal = (d: 'privacy' | 'terms') => Linking.openURL(d === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined);
   const contact = () => Linking.openURL('mailto:' + SUPPORT.email + '?subject=Spread%20the%20Gospel').catch(() => flash(SUPPORT.email));
 
+  // ---- Incoming links (cold start and warm), applied only after saved progress has loaded.
+  const applyLink = (url: string | null) => {
+    const r = GR.parseDeepLink(url);
+    updateGrowth((g) => GR.track(g, 'deep_link_open', Date.now(), { route: GR.routeName(r) }));
+    const cur = gRef.current; const run = cur && cur.status === 'playing' ? cur : savedRef.current;
+    const openRun = (sh: Sheet) => { if (!run) { setScreen('setup'); return; } if (gRef.current !== run) { gRef.current = run; setSpeed(0); } setScreen('game'); setTutorial(-1); setSheet(sh); redraw(); };
+    switch (r.route) {
+      case 'play': if (run) openRun(null); else { setSheet(null); setScreen('setup'); } break;
+      case 'setup': if (r.scenario) setSetup((x) => ({ ...x, scenario: r.scenario! })); setSheet(null); setScreen('setup'); break;
+      case 'start': setSetup((x) => ({ ...x, origin: r.origin })); setSheet(null); setScreen('setup'); break;
+      case 'map': if (run) openRun(null); break;
+      case 'regions': openRun({ k: 'regions' }); break;
+      case 'region': openRun({ k: 'region', id: r.id as RegionId }); break;
+      case 'gifts': openRun({ k: 'tree', tree: r.tree }); break;
+      case 'chronicle': openRun({ k: 'chronicle' }); break;
+      case 'unlock': setSheet({ k: 'unlock' }); break;
+      default: break; // unknown links keep the normal start screen
+    }
+  };
+  const queueLink = (url: string | null) => { if (!url) return; linkArrived.current = true; pendingLink.current = url; };
+  useEffect(() => {
+    Linking.getInitialURL().then((u) => { if (u && !linkArrived.current) queueLink(u); }).catch(() => undefined);
+    const sub = Linking.addEventListener('url', (e) => queueLink(e.url));
+    const stopReminders = listenForReminderTaps((route) => queueLink(GR.DEEP_LINK_SCHEME + '://' + route));
+    return () => { sub.remove(); stopReminders(); };
+  }, []);
+  useEffect(() => {
+    if (!ready || !growthReady || pendingLink.current === null) return;
+    const u = pendingLink.current; pendingLink.current = null; applyLink(u);
+  }, [ready, growthReady, growth]);
+
+  // ---- Sessions: returning after 30+ minutes in the background counts as a new session.
+  useEffect(() => { const sub = AppState.addEventListener('change', (st) => { if (st === 'active') updateGrowth((g) => GR.resumeSession(g, Date.now())); else updateGrowth((g) => GR.touch(g, Date.now())); }); return () => sub.remove(); }, []);
+
+  // ---- Milestones: first region illuminated or an era completed.
+  const lit = g ? E.litCount(g) : 0; const era = g ? g.era : 0; const ended = !!g && g.status !== 'playing';
+  useEffect(() => {
+    if (!growthReady) return;
+    const sv = savedRef.current;
+    const reached = lit > 0 || era > 0 || ended || (!!sv && (E.litCount(sv) > 0 || sv.era > 0)) || metaRef.current.played > 0 || metaRef.current.wins > 0;
+    if (reached) updateGrowth((g) => GR.markNotificationMilestone(GR.markReviewMilestone(g)));
+  }, [lit, era, ended, growthReady, saved]);
+
+  const paywallOpen = sheet?.k === 'unlock' || (!!g && screen === 'game' && campaignLocked(g, full) && g.status === 'playing');
+  const onboardingNow = screen === 'setup' || tutorial >= 0 || (screen === 'title' && !meta.tutorialDone && !saved);
+  const busyNow = !!sheet || moreApps || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || toast !== null;
+  const notifDue = !!growth && GR.shouldOfferNotifications(growth, { now: Date.now(), onboarding: onboardingNow, busy: busyNow, purchasing: paywallOpen });
+
+  // ---- Native review prompt (Apple decides whether it appears). Never in onboarding or before the 3rd session.
+  useEffect(() => {
+    if (!growthReady || !growth) return;
+    const t = setTimeout(() => {
+      const cur = growthRef.current; if (!cur) return;
+      if (!GR.canRequestReview(cur, { now: Date.now(), onboarding: onboardingNow, purchasing: paywallOpen, busy: busyNow, notificationOfferDue: notifDue })) return;
+      updateGrowth((g) => GR.recordReviewRequest(g, Date.now()));
+      requestNativeReview().catch(() => undefined);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [growthReady, growth, onboardingNow, paywallOpen, busyNow, notifDue, screen]);
+
+  const [offerOpen, setOfferOpen] = useState(false);
+  useEffect(() => { if (notifDue && !offerOpen) { setOfferOpen(true); updateGrowth((g) => GR.recordNotificationOffer(g, Date.now())); } }, [notifDue, offerOpen]);
+  useEffect(() => { if (offerOpen && (onboardingNow || paywallOpen)) setOfferOpen(false); }, [offerOpen, onboardingNow, paywallOpen]);
+  const showOffer = offerOpen && !onboardingNow && !paywallOpen && !busyNow;
+  const turnOnReminders = async () => {
+    setOfferOpen(false);
+    const ok = await askNotificationPermission();
+    updateGrowth((g) => GR.recordNotificationPermission(g, ok, Date.now(), 'card'));
+    if (ok) await scheduleWeeklyReminder(REMINDER_TITLE, REMINDER_BODY, 'play');
+  };
+  const notNowReminders = () => { setOfferOpen(false); updateGrowth((g) => GR.declineNotificationOffer(g, Date.now())); };
+  const toggleReminders = async (on: boolean) => {
+    setReminderNote(null);
+    if (!on) { await cancelReminders(); updateGrowth((g) => GR.setRemindersEnabled(g, false)); return; }
+    const perm = await notificationPermission();
+    const action = GR.settingsEnableAction(perm);
+    if (action === 'open_settings') { setReminderNote('Notifications are off for Spread the Gospel in iPhone Settings.'); return; }
+    const ok = action === 'schedule' ? true : await askNotificationPermission();
+    updateGrowth((g) => GR.recordNotificationPermission(g, ok, Date.now(), 'settings'));
+    if (ok) await scheduleWeeklyReminder(REMINDER_TITLE, REMINDER_BODY, 'play'); else setReminderNote('Notifications are off for Spread the Gospel in iPhone Settings.');
+  };
+  const openCrossLink = (x: GR.CrossLink) => { trackGrowth('cross_link_tap', { placement: x.id }); if (x.kind === 'app' && x.appId) openCrossLinkApp(x.appId, x.url); else openWebLink(x.url); };
+
+  const paywallVisible = sheet?.k === 'unlock' || (!!g && screen === 'game' && campaignLocked(g, full) && g.status === 'playing' && !sheet);
+  useEffect(() => { if (paywallVisible) trackGrowth('paywall_view', { placement: sheet?.k === 'unlock' ? 'sheet' : 'era_gate' }); }, [paywallVisible]);
+
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
+  const promptCards = <>{showOffer ? <ReminderCard onTurnOn={turnOnReminders} onNotNow={notNowReminders} /> : null}{moreApps ? <MoreAppsSheet onOpen={openCrossLink} onClose={() => setMoreApps(false)} /> : null}</>;
   const overlay = sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(null)} onLegal={openLegal} /> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
-    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={share} onRate={rate} onContact={contact} onGameCenter={async () => { const ok = await openGameCenterDashboard('default'); if (!ok) flash('Sign in to Game Center in iOS Settings to view achievements and leaderboards'); }} /> : <Legal doc={sheet.doc} />}
+    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={() => share('settings')} onRate={rate} reminders={!!growth?.notif.enabled} onToggleReminders={toggleReminders} reminderNote={reminderNote} onMoreApps={() => setMoreApps(true)} onContact={contact} onGameCenter={async () => { const ok = await openGameCenterDashboard('default'); if (!ok) flash('Sign in to Game Center in iOS Settings to view achievements and leaderboards'); }} /> : <Legal doc={sheet.doc} />}
   </SheetView> : null;
 
   if (screen !== 'game' || !g) return (<SafeAreaView style={{ flex: 1, backgroundColor: C.parchment }}><StatusBar style="dark" />
     {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} />
       : <Setup meta={meta} full={full} onLocked={() => setSheet({ k: 'unlock' })} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
-    {overlay}</SafeAreaView>);
+    {overlay}{promptCards}</SafeAreaView>);
 
   const avg = E.regionAvgPct(g); const affordable = GIFTS.some((x) => E.canBuy(g, x.id)) || WORKS.some((w) => E.canWork(g, w.id)); setMapScale(mapH || 353); const ev = E.eventDef(g);
   return (<SafeAreaView style={{ flex: 1, backgroundColor: C.blue }} edges={['top']}><StatusBar style="light" />
@@ -167,15 +268,26 @@ function Root() {
     </View>
     {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} head={<TreeTabs tree={sheet.tree} setTree={(t) => setSheet({ k: 'tree', tree: t })} />} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} onWork={buyWork} /></SheetView> : null}
     {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} /></SheetView> : null}
-    {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1, paddingRight: 8 }}><T b>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].war > 0 ? <T s={11} b c={C.danger}>HOLY WAR</T> : g.regions[r.id].closed > 0 ? <T s={11} b c={C.danger}>BORDERS CLOSED</T> : g.regions[r.id].schism > 0 ? <T s={11} b c={C.danger}>SCHISM</T> : g.regions[r.id].rival > 0 ? <T s={11} b c={C.danger}>RIVAL MOVEMENT</T> : g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</SheetView> : null}
+    {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{<><Btn kind="quiet" small testID="share-map" label="Share your world map" onPress={() => share('map')} />{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1, paddingRight: 8 }}><T b>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].war > 0 ? <T s={11} b c={C.danger}>HOLY WAR</T> : g.regions[r.id].closed > 0 ? <T s={11} b c={C.danger}>BORDERS CLOSED</T> : g.regions[r.id].schism > 0 ? <T s={11} b c={C.danger}>SCHISM</T> : g.regions[r.id].rival > 0 ? <T s={11} b c={C.danger}>RIVAL MOVEMENT</T> : g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</>}</SheetView> : null}
     {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
     {campaignLocked(g, full) && g.status === 'playing' && !sheet ? <Paywall era price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onLegal={openLegal} onClose={() => { saveRun(g); setSaved(g); setScreen('title'); }} /> : g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
     {ev && g.status === 'playing' && !sheet && g.eraNotice === null ? <View style={st.scrim}><View testID="event" style={st.modal}><T s={11} b c={C.gold}>{E.eraBanner(g).toUpperCase() + (ev.force ? ' · OPPOSING FORCE' : ' · DECISION')}</T><T s={24} serif b mt={4}>{ev.title}</T><T mt={8} c={C.sub}>{E.eventText(g, ev.body)}</T>
       {(['a', 'b'] as const).map((c) => <Pressable key={c} testID={'choice-' + c} disabled={!E.canAfford(g, c)} onPress={() => choose(c)} style={[st.choice, !E.canAfford(g, c) ? { opacity: 0.45 } : null]}><T b s={17}>{ev[c].label}</T>{E.canAfford(g, c) ? null : <T s={12} c={C.sub} mt={2}>Not enough Grace</T>}{(() => { const q = E.choiceParts(g, c); return <View testID={'parts-' + c} style={{ marginTop: 4 }}>{q.pros.length ? <T s={12} b c={C.green}>{'+ ' + q.pros.map((x) => x.replace(/^\+\s*/, '')).join(' \u00b7 ')}</T> : null}{q.cons.length ? <T s={12} b c={C.danger}>{'\u2212 ' + q.cons.map((x) => x.replace(/^[-\u2212]\s*/, '')).join(' \u00b7 ')}</T> : null}</View>; })()}</Pressable>)}</View></View> : null}
-    {g.status !== 'playing' ? <EndScreen g={g} meta={meta} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onShare={share} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
-    {tutorial >= 0 ? <Tutorial step={tutorial} onNext={() => { if (tutorial >= 3) { setTutorial(-1); updateMeta((m) => ({ ...m, tutorialDone: true })); } else setTutorial(tutorial + 1); }} /> : null}
+    {g.status !== 'playing' ? <EndScreen g={g} meta={meta} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onShare={() => share('result')} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
+    {tutorial >= 0 ? <Tutorial step={tutorial} onNext={() => { if (tutorial >= 3) { setTutorial(-1); updateMeta((m) => ({ ...m, tutorialDone: true })); updateGrowth((g) => GR.markOnboardingComplete(g, Date.now())); } else setTutorial(tutorial + 1); }} /> : null}
     {overlay}
+    {promptCards}
   </SafeAreaView>);
+}
+function ReminderCard(p: { onTurnOn: () => void; onNotNow: () => void }) {
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 24 }}><View testID="reminder-card" style={{ backgroundColor: C.white, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8 }}>
+    <T b s={17} c={C.blue}>A weekly reminder?</T>
+    <T s={14} c={C.sub} mt={4}>Get one gentle reminder a week to continue your mission. You can change this any time in Settings.</T>
+    <View style={{ flexDirection: 'row', gap: 8 }}><Btn flex small testID="reminder-on" label="Turn on reminders" onPress={p.onTurnOn} /><Btn flex small kind="quiet" testID="reminder-not-now" label="Not now" onPress={p.onNotNow} /></View>
+  </View></View>;
+}
+function MoreAppsSheet(p: { onOpen: (x: GR.CrossLink) => void; onClose: () => void }) {
+  return <SheetView title="More from Modern Life Studio" onClose={p.onClose}>{GR.crossLinks().map((x) => <Card key={x.id} testID={'cross-' + x.id} onPress={() => p.onOpen(x)}><T b c={C.blue}>{x.title}</T><T s={13} c={C.sub} mt={2}>{x.subtitle}</T></Card>)}</SheetView>;
 }
 function MapScroller(p: { g: E.GameState; onRegion: (id: RegionId) => void; onSpark: (id: number) => void }) {
   const ref = useRef<ScrollView>(null); const [x, setX] = useState(0); const W = 390;
@@ -281,12 +393,14 @@ function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () 
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
-function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; full: boolean; onUnlock: () => void; onRestore: () => Promise<string>; onShare: () => void; onRate: () => void; onContact: () => void; onGameCenter: () => void }) {
+function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; full: boolean; onUnlock: () => void; onRestore: () => Promise<string>; onShare: () => void; onRate: () => void; onContact: () => void; onGameCenter: () => void; reminders: boolean; onToggleReminders: (on: boolean) => void; reminderNote: string | null; onMoreApps: () => void }) {
   const Toggle = (q: { label: string; on: boolean; k: 'sound' | 'haptics' }) => <Pressable testID={'toggle-' + q.k} onPress={() => p.setMeta((m) => ({ ...m, [q.k]: !m[q.k] }))} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 }}><T b>{q.label}</T><View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: q.on ? C.gold : '#D5D0C4', padding: 3, alignItems: q.on ? 'flex-end' : 'flex-start' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white }} /></View></Pressable>;
   return <>
-    <Card><Toggle label="Sound" on={p.meta.sound} k="sound" /><Toggle label="Haptics" on={p.meta.haptics} k="haptics" /></Card>
+    <Card><Toggle label="Sound" on={p.meta.sound} k="sound" /><Toggle label="Haptics" on={p.meta.haptics} k="haptics" />
+      <Pressable testID="toggle-reminders" accessibilityRole="switch" accessibilityState={{ checked: p.reminders }} onPress={() => p.onToggleReminders(!p.reminders)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 }}><T b>Weekly reminder</T><View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: p.reminders ? C.gold : '#D5D0C4', padding: 3, alignItems: p.reminders ? 'flex-end' : 'flex-start' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white }} /></View></Pressable>
+      {p.reminderNote ? <><T s={13} c={C.sub}>{p.reminderNote}</T><Btn kind="quiet" small testID="open-ios-settings" label="Open iPhone Settings" onPress={() => { openSystemSettings(); }} /></> : null}</Card>
     <UnlockCard full={p.full} onUnlock={p.onUnlock} onRestore={p.onRestore} />
-    <Card><Btn kind="quiet" small testID="game-center" label="Game Center" onPress={p.onGameCenter} /><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
+    <Card><Btn kind="quiet" small testID="game-center" label="Game Center" onPress={p.onGameCenter} /><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="more-apps" label="More from Modern Life Studio" onPress={p.onMoreApps} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
     <Card><Btn kind="quiet" small testID="privacy" label="Privacy Policy" onPress={() => p.onLegal('privacy')} /><Btn kind="quiet" small testID="terms" label="Terms of Use" onPress={() => p.onLegal('terms')} /><Btn kind="quiet" small testID="contact" label={'Contact \u00b7 ' + SUPPORT.email} onPress={p.onContact} /></Card>
     <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel ' + BUILD_LABEL + ' \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
   </>;
