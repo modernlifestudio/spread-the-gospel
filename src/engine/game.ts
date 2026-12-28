@@ -120,9 +120,12 @@ export function buyWork(s: GameState, id: string): boolean { if (!canWork(s, id)
 export function regionAvgPct(s: GameState): number { let p = 0, t = 0; for (const r of REGIONS) { p += s.regions[r.id].f * r.pop; t += r.pop; } return p / t; }
 export const litCount = (s: GameState) => REGIONS.filter((r) => s.regions[r.id].lit).length;
 export function receptivity(s: GameState, id: RegionId, m = mods(s)): number { const r = REGION_BY_ID[id]; const sec = r.secular * eraOf(s).secScale; return clamp((1 - sec * (1 - m.secRes)) * (1 + m.poor * (1 - r.wealth) + m.rich * r.wealth), 0.05, 2.5); }
+/** Apostle keeps its late-game challenge: in The Great Commission, Apostle does not take the 28 Dec ~30% Secular Drift relief on Eras 3 to 5 (Tom, Option 2, 28 Dec 2026). 1.4 x the relieved drift is about the pre-relief Apostle drift. Pilgrim and Missionary keep the full relief. */
+export const APOSTLE_LATE_DRIFT = 1.4;
+const apostleLate = (s: GameState) => (s.difficulty === 'apostle' && s.scenario === 'campaign' && s.era >= 2 ? APOSTLE_LATE_DRIFT : 1);
 export function driftRate(s: GameState, m = mods(s)): number {
   const sc = scen(s); const g = regionAvgPct(s); const e = eraOf(s);
-  return (sc.eraDrift?.[s.era] ?? e.driftBase) * TUNE.db * (1 + TUNE.driftFaith * g) * sc.driftMult * diff(s).driftMult * (pilgrim(s) ? PILGRIM.drift : 1) * (1 - m.driftSlow) * (1 + TUNE.oppDrift * s.tension / 100);
+  return (sc.eraDrift?.[s.era] ?? e.driftBase) * TUNE.db * (1 + TUNE.driftFaith * g) * sc.driftMult * diff(s).driftMult * apostleLate(s) * (pilgrim(s) ? PILGRIM.drift : 1) * (1 - m.driftSlow) * (1 + TUNE.oppDrift * s.tension / 100);
 }
 /** Opposition tiers, like a cure that only gets funded once the world notices you. */
 export function oppTier(s: GameState): { n: 0 | 1 | 2 | 3; name: string; line: string } {

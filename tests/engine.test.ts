@@ -121,7 +121,7 @@ describe('balance simulations (campaign)', () => {
   const cache: Record<string, E.GameState[]> = {}; const R = (st: 'smart' | 'casual' | 'random' | 'idle', d: 'pilgrim' | 'missionary' | 'apostle') => (cache[st + d] ??= run(st, d));
   it('doing nothing always loses on every difficulty', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('idle', d))).toBe(0); });
   it('random buying rarely wins Missionary and does not always win Pilgrim, even after the 28 Dec drift cut on Eras 3 to 5', () => { expect(rate(R('random', 'missionary'))).toBeLessThanOrEqual(0.15); const p = rate(R('random', 'pilgrim')); expect(p).toBeGreaterThanOrEqual(0.02); expect(p).toBeLessThanOrEqual(0.85); });
-  it('after the 28 Dec drift cut, smart play still wins on Missionary and Apostle, while casual and random Apostle stay well short of a sure win', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.55); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.2); expect(rate(R('casual', 'apostle'))).toBeLessThanOrEqual(0.5); expect(rate(R('random', 'apostle'))).toBeLessThanOrEqual(0.1); });
+  it('Option 2: Pilgrim and Missionary keep the Eras 3 to 5 relief, while Apostle stays demanding: smart Apostle wins about 45 to 60%, casual Apostle stays very low and random Apostle never wins', () => { expect(rate(R('smart', 'missionary'))).toBeGreaterThanOrEqual(0.9); expect(rate(R('casual', 'missionary'))).toBeGreaterThanOrEqual(0.4); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.45); expect(a).toBeLessThanOrEqual(0.6); expect(rate(R('casual', 'apostle'))).toBeLessThanOrEqual(0.1); expect(rate(R('random', 'apostle'))).toBe(0); });
   it('scales difficulty and rewards a plan over random choices', () => { expect(rate(R('smart', 'pilgrim'))).toBeGreaterThanOrEqual(rate(R('smart', 'missionary'))); expect(rate(R('smart', 'missionary'))).toBeGreaterThan(rate(R('random', 'missionary')) + 0.3); expect(rate(R('smart', 'apostle'))).toBeGreaterThan(rate(R('random', 'apostle'))); });
   it('rewards strategy: smart play (missions, peace, weighing consequences) clearly beats buying a gift every month', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('smart', d))).toBeGreaterThanOrEqual(rate(R('casual', d))); for (const d of ['missionary', 'apostle'] as const) expect(rate(R('smart', d))).toBeGreaterThan(rate(R('casual', d)) + 0.3); });
   it('is well paced: wins take 8 to 12 minutes at 2x (16 to 24 at 1x) and give the Future Horizon real play time', () => {
@@ -312,5 +312,20 @@ describe('player updates approved 28 Dec 2026', () => {
     const G = await import('../src/ui/growth');
     expect(G.parseDeepLink('spreadthegospel://start/lima')).toEqual({ route: 'start', origin: 'lima' });
     expect([...G.STG_ORIGINS].sort()).toEqual(ORIGINS.map((o) => o.id).sort());
+  });
+});
+
+describe('Option 2: Apostle late-era drift (Tom, 28 Dec 2026)', () => {
+  it('applies the 1.4 Apostle multiplier only in The Great Commission from Era 3, leaving Pilgrim and Missionary with the full relief', () => {
+    expect(E.APOSTLE_LATE_DRIFT).toBe(1.4);
+    const ratio = (difficulty: 'pilgrim' | 'missionary' | 'apostle', scenario: 'campaign' | 'modern' | 'renewal', era: number) => {
+      const s = E.newGame({ origin: scenario === 'campaign' ? 'jerusalem' : 'lima', scenario, difficulty, seed: 5 }); s.era = era;
+      const ref = E.newGame({ origin: scenario === 'campaign' ? 'jerusalem' : 'lima', scenario, difficulty: 'missionary', seed: 5 }); ref.era = era;
+      return E.driftRate(s) / E.driftRate(ref);
+    };
+    const apostleBase = ratio('apostle', 'campaign', 1);
+    for (const era of [0, 1]) expect(ratio('apostle', 'campaign', era)).toBeCloseTo(apostleBase, 6);
+    for (const era of [2, 3, 4]) expect(ratio('apostle', 'campaign', era)).toBeCloseTo(apostleBase * 1.4, 6);
+    for (const era of [0, 1, 2, 3, 4]) { expect(ratio('missionary', 'campaign', era)).toBeCloseTo(1, 6); expect(ratio('apostle', 'modern', era)).toBeCloseTo(ratio('apostle', 'modern', 0), 6); expect(ratio('apostle', 'renewal', era)).toBeCloseTo(ratio('apostle', 'renewal', 0), 6); }
   });
 });
