@@ -39,8 +39,8 @@ HOW IT PLAYS
 - Face opposing forces rooted in history: Roman persecution, holy wars, schisms and an Iron Curtain that closes borders. Your choices raise or calm Opposition, and they have consequences.
 - Win by lighting every region of the world to your difficulty's target.
 
-14 REGIONS, 8 STARTING CITIES
-Begin The Great Commission in Jerusalem, Rome, Antioch or Alexandria, or start the Quick Modern Run from Armagh, Manila, Mexico City or Kampala too. Each city has its own trait. Every region has a patron saint, from St Patrick to St Josephine Bakhita and St Andrew Kim Taegon.
+14 REGIONS, 9 STARTING CITIES
+Begin The Great Commission in Jerusalem, Rome, Antioch or Alexandria, or start the Quick Modern Run from Armagh, Manila, Mexico City, Kampala or Lima too. Each city has its own trait. Every region has a patron saint, from St Patrick to St Josephine Bakhita and St Andrew Kim Taegon.
 
 MORE WAYS TO PLAY
 - Quick Modern Run: start in 2027 for a faster mission.
@@ -50,7 +50,7 @@ MORE WAYS TO PLAY
 - 84 two-choice events, from the Council of Nicaea to the printing press and the smartphone, plus ranks and a Chronicle of every mission.
 
 FREE TO START
-Play the Quick Modern Run and Era 1 of The Great Commission, the Early Church (AD 33 to 500), free on Pilgrim and Missionary. One purchase, Full Mission Unlock, opens Eras 2 to 5 of The Great Commission (Christendom and Print, Broadcast, Digital and Future Horizon), the Age of Renewal and Apostle difficulty. No subscription and no adverts.
+Play the Quick Modern Run and Eras 1 and 2 of The Great Commission, the Early Church and Christendom and Print (AD 33 to 1900), free on Pilgrim and Missionary. One purchase, Full Mission Unlock, opens Eras 3 to 5 of The Great Commission (Broadcast, Digital and Future Horizon), the Age of Renewal and Apostle difficulty. No subscription and no adverts.
 
 MADE TO BE PLAYED ANYWHERE
 - A short tutorial teaches the basics in a minute.

@@ -371,7 +371,7 @@ function Setup(p: { meta: Meta; full: boolean; onLocked: () => void; setup: { sc
     <Pressable testID="back" onPress={p.onBack}><T c={C.blue} b>{'\u2039 Back'}</T></Pressable>
     <T s={30} serif b c={C.blue} mt={8}>Choose your mission</T>
     <T s={12} b c={C.sub} mt={14}>{'1 \u00b7 MODE'}</T>
-    {SCENARIOS.map((s) => { const ok = us.includes(s.id); return <Card key={s.id} testID={'scn-' + s.id} selected={p.setup.scenario === s.id} onPress={ok ? () => p.setSetup({ ...p.setup, scenario: s.id }) : p.onLocked} style={{ opacity: ok ? 1 : 0.5 }}><T b s={17}>{(ok ? '' : '\u{1F512} ') + s.name}</T><T s={13} c={C.sub} mt={2}>{s.line}</T>{!ok ? <T s={12} b c={C.gold} mt={4}>{'Unlock: ' + s.unlock}</T> : null}{s.id === 'campaign' && !p.full ? <T s={12} b c={C.green} mt={4}>Free: Era 1, the Early Church (AD 33 to 500). Unlock Eras 2 to 5.</T> : null}</Card>; })}
+    {SCENARIOS.map((s) => { const ok = us.includes(s.id); return <Card key={s.id} testID={'scn-' + s.id} selected={p.setup.scenario === s.id} onPress={ok ? () => p.setSetup({ ...p.setup, scenario: s.id }) : p.onLocked} style={{ opacity: ok ? 1 : 0.5 }}><T b s={17}>{(ok ? '' : '\u{1F512} ') + s.name}</T><T s={13} c={C.sub} mt={2}>{s.line}</T>{!ok ? <T s={12} b c={C.gold} mt={4}>{'Unlock: ' + s.unlock}</T> : null}{s.id === 'campaign' && !p.full ? <T s={12} b c={C.green} mt={4}>Free: Eras 1 and 2, AD 33 to 1900. Unlock Eras 3 to 5.</T> : null}</Card>; })}
     <T s={12} b c={C.sub} mt={18}>{'2 \u00b7 WHERE DOES IT BEGIN?'}</T>
     {ORIGINS.filter((o) => originOk(o.id)).map((o) => { const locked = false; return <Card key={o.id} testID={'origin-' + o.id} selected={chosen === o.id} onPress={locked ? undefined : () => p.setSetup({ ...p.setup, origin: o.id })} style={{ opacity: locked ? 0.4 : 1 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b s={17}>{o.city}</T><T s={13} c={C.sub}>{REGION_BY_ID[o.region].name}</T></View><T s={13} c={C.gold} b mt={4}>{o.trait}</T><T s={13} c={C.sub}>{o.traitLine}</T></Card>; })}
@@ -389,7 +389,7 @@ function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () 
     <Card style={{ alignItems: 'center' }}><T s={12} b c={C.sub}>SAINT PATRON RANK</T><T s={24} serif b c={C.gold} mt={4}>{E.rank(p.g)}</T><T s={13} c={C.sub}>{'Score ' + E.score(p.g) + ' / 100'}</T></Card>
     <View style={{ flexDirection: 'row', gap: 8 }}><Stat label={E.scen(p.g).calendar ? 'Years' : 'Reached'} value={E.scen(p.g).calendar ? String(Math.round((p.g.day / 365) * 10) / 10) : E.yearLabel(E.dateOf(p.g).y)} /><Stat label="Lit" value={E.litCount(p.g) + '/14'} /><Stat label="Faithful" value={pct(E.regionAvgPct(p.g))} /></View>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Stat label="Sparks" value={String(p.g.stats.sparks)} /><Stat label="Gifts" value={p.g.owned.length + '/' + GIFTS.length} /><Stat label="Peak drift" value={String(Math.round(p.g.stats.peakDrift))} /></View>
-    {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens Eras 2 to 5 of The Great Commission (Christendom and Print to the Future Horizon), the Age of Renewal and Apostle difficulty.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
+    {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens Eras 3 to 5 of The Great Commission (Broadcast Era to the Future Horizon), the Age of Renewal and Apostle difficulty.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
@@ -411,20 +411,20 @@ function Legal(p: { doc: 'privacy' | 'terms' }) {
 }
 function UnlockCard(p: { full: boolean; onUnlock: () => void; onRestore: () => Promise<string> }) {
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  return <Card testID="settings-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>{p.full ? 'Active. Every era, mission and difficulty is open. Thank you!' : 'Era 1 of The Great Commission (AD 33 to 500) and the Quick Modern Run are free. One payment opens Eras 2 to 5, the Age of Renewal and Apostle difficulty.'}</T>
+  return <Card testID="settings-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>{p.full ? 'Active. Every era, mission and difficulty is open. Thank you!' : 'Eras 1 and 2 of The Great Commission (AD 33 to 1900) and the Quick Modern Run are free. One payment opens Eras 3 to 5, the Age of Renewal and Apostle difficulty.'}</T>
     {!p.full ? <Btn small testID="settings-buy" label="See Full Mission Unlock" onPress={p.onUnlock} /> : null}
     <Btn kind="quiet" small testID="settings-restore" disabled={busy} label={busy ? 'Restoring\u2026' : 'Restore Purchase'} onPress={async () => { setBusy(true); setMsg(await p.onRestore()); setBusy(false); }} />
     {msg ? <T s={13} c={C.sub} mt={6} testID="restore-msg">{msg}</T> : null}</Card>;
 }
-/** Full Mission Unlock offer. In a Great Commission run it appears when history reaches AD 500 (the start of era 2) and pauses the run; progress is saved. Only Era 1 is free. */
+/** Full Mission Unlock offer. In a Great Commission run it appears when history reaches AD 1900 (the start of era 3) and pauses the run; progress is saved. Eras 1 and 2 are free. */
 function Paywall(p: { era?: boolean; price: string | null; full: boolean; onBuy: () => Promise<string>; onRestore: () => Promise<string>; onClose: () => void; onLegal: (d: 'privacy' | 'terms') => void }) {
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<string>) => { setBusy(true); try { setMsg(await f()); } finally { setBusy(false); } };
-  const perks = ['Christendom & Print: abbeys, the printing press and new worlds', 'Broadcast Era: radio, television and jet flights', 'Digital Era: the web, phones and livestreams', 'Future Horizon: 2030 and beyond', 'Age of Renewal mission (2040)', 'Apostle difficulty'];
+  const perks = ['Broadcast Era: radio, television and jet flights', 'Digital Era: the web, phones and livestreams', 'Future Horizon: 2030 and beyond', 'Age of Renewal mission (2040)', 'Apostle difficulty'];
   return <View style={st.scrim}><ScrollView style={{ maxHeight: '96%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}><View testID="paywall" style={[st.modal, { backgroundColor: C.blue }]}>
-    <T s={12} b c={C.amber} center>{p.era ? '\u2726 AD 500 \u00b7 ERA 2 OF 5 \u2726' : '\u2726 FULL MISSION UNLOCK \u2726'}</T>
+    <T s={12} b c={C.amber} center>{p.era ? '\u2726 AD 1900 \u00b7 ERA 3 OF 5 \u2726' : '\u2726 FULL MISSION UNLOCK \u2726'}</T>
     <T s={30} serif b c={C.white} center mt={4}>{p.era ? 'Carry It to Today' : 'Finish the Mission'}</T>
-    <T s={15} c="#DCE5F2" center mt={8}>{p.era ? 'You have carried the Gospel through the Early Church, AD 33 to 500. Eras 2 to 5 are next: abbeys and the printing press, radio, the web and the Future Horizon.' : 'Take the Gospel through every era of history, then face the toughest challenges.'}</T>
+    <T s={15} c="#DCE5F2" center mt={8}>{p.era ? 'You have carried the Gospel through the Early Church and Christendom & Print, AD 33 to 1900. Eras 3 to 5 are next: radio, the web and the Future Horizon.' : 'Take the Gospel through every era of history, then face the toughest challenges.'}</T>
     <View style={{ backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 12, marginTop: 14 }}>{perks.map((x) => <T key={x} s={14} c={C.white} mt={4}>{'\u2726 ' + x}</T>)}<T s={13} c={C.amber} b mt={8}>One payment. No subscription. No adverts.</T></View>
     {p.full ? <Btn testID="paywall-continue" label="Unlocked: carry on" onPress={p.onClose} /> : <Btn testID="paywall-buy" disabled={busy} label={busy ? 'Please wait\u2026' : p.price ? 'Unlock for ' + p.price : 'Unlock Full Mission'} onPress={() => run(p.onBuy)} />}
     {!p.full ? <Btn kind="quiet" small testID="paywall-restore" disabled={busy} label="Restore Purchase" onPress={() => run(p.onRestore)} /> : null}

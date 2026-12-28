@@ -120,13 +120,14 @@ export const ORIGINS: OriginDef[] = [
   { id: 'manila', city: 'Manila', region: 'southeastAsia', trait: 'Fiesta Faith', traitLine: 'Faith spreads 15% faster.', mods: { spread: 0.15 } },
   { id: 'mexico', city: 'Mexico City', region: 'centralAmerica', trait: "Guadalupe's Mantle", traitLine: 'Poorer regions open up 20% faster.', mods: { poor: 0.2 } },
   { id: 'kampala', city: 'Kampala', region: 'subSaharanAfrica', trait: 'Courage of Namugongo', traitLine: 'Persecution 20% weaker.', mods: { persRes: 0.2 } },
+  { id: 'lima', city: 'Lima', region: 'southAmerica', trait: 'Charity of St Martin de Porres', traitLine: 'Faith holds 15% firmer.', mods: { keep: 0.15 } },
 ];
 export const ORIGIN_BY_ID = Object.fromEntries(ORIGINS.map((o) => [o.id, o])) as Record<string, OriginDef>;
 
 export type ScenarioId = 'campaign' | 'modern' | 'renewal';
 export interface ScenarioDef { id: ScenarioId; name: string; line: string; startYear: number; unlock: string; ancientOnly?: boolean; calendar: boolean; timeline?: [number, number][]; oceanicFree?: boolean; parDays: number; growthMult?: number; eraGrowth?: number[]; eraDrift?: number[]; driftStart: number; driftMult: number; persMult: number; startFaith?: Partial<Record<RegionId, number>>; }
 export const SCENARIOS: ScenarioDef[] = [
-  { id: 'campaign', name: 'The Great Commission', line: 'AD 33 to the future: five eras, from Roman roads to satellite meshes.', startYear: 33, unlock: 'Open from the start', ancientOnly: true, calendar: false, timeline: [[0, 33], [550, 500], [1150, 1900], [1650, 1990], [2100, 2030], [5000, 2130]], parDays: 2550, eraGrowth: [0.93, 0.47, 0.158, 0.158, 0.223], eraDrift: [0.0195, 0.0234, 0.0429, 0.0585, 0.0716], driftStart: 0, driftMult: 1, persMult: 1 },
+  { id: 'campaign', name: 'The Great Commission', line: 'AD 33 to the future: five eras, from Roman roads to satellite meshes.', startYear: 33, unlock: 'Open from the start', ancientOnly: true, calendar: false, timeline: [[0, 33], [550, 500], [1150, 1900], [1650, 1990], [2100, 2030], [5000, 2130]], parDays: 2550, eraGrowth: [0.93, 0.47, 0.158, 0.158, 0.223], eraDrift: [0.0195, 0.0234, 0.0300, 0.0410, 0.0501], driftStart: 0, driftMult: 1, persMult: 1 },
   { id: 'modern', name: 'Quick Modern Run', line: 'Start in 2027 with the web, flights and phones. A faster mission.', startYear: 2027, unlock: 'Open from the start', calendar: true, oceanicFree: true, parDays: 1200, growthMult: 1.6, driftStart: 0, driftMult: 0.45, persMult: 1 },
   { id: 'renewal', name: 'Age of Renewal', line: 'Faith is everywhere but fading fast in 2040. Rekindle the world.', startYear: 2040, unlock: 'Full Mission Unlock', calendar: true, oceanicFree: true, parDays: 900, growthMult: 1.6, driftStart: 12, driftMult: 0.45, persMult: 0.8, startFaith: { westernEurope: 0.18, britishIsles: 0.1, northernEurope: 0.06, easternEurope: 0.2, northAmerica: 0.2, centralAmerica: 0.3, southAmerica: 0.32, subSaharanAfrica: 0.25, oceania: 0.12, southeastAsia: 0.15 } },
 ];

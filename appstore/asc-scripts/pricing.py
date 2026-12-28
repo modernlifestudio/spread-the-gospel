@@ -34,6 +34,6 @@ av=g('/inAppPurchaseAvailabilities/'+I+'/availableTerritories?limit=200'); print
 c,j=s('POST','/inAppPurchaseAvailabilities',{'data':{'type':'inAppPurchaseAvailabilities','attributes':{'availableInNewTerritories':True},'relationships':{'inAppPurchase':{'data':{'type':'inAppPurchases','id':I}},'availableTerritories':{'data':[{'type':'territories','id':t} for t in terr]}}}})
 print('iap avail',c, err(j) if c>=300 else '')
 # 5 IAP review note
-note='The unlock screen appears when a Great Commission run reaches AD 500 (the start of Era 2), or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings.'
+note='The unlock screen appears when a Great Commission run reaches AD 1900 (the start of Era 3), or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings.'
 r=requests.patch(V2+'/inAppPurchases/'+I,headers=asc.h(),data=json.dumps({'data':{'type':'inAppPurchases','id':I,'attributes':{'reviewNote':note}}})); print('iap note',r.status_code, r.text[:300] if r.status_code>=300 else '')
 

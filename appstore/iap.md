@@ -11,13 +11,13 @@
 | Family Sharing | Recommended on (store copy does not claim it, so either is safe) |
 | Availability | All territories the app is in |
 | App Review screenshot | appstore/iap-review-screenshot.png (the real in-game unlock screen at AD 500, build 9) |
-| Review notes | The unlock screen appears when a Great Commission run reaches AD 500 (the start of Era 2), or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings. |
+| Review notes | The unlock screen appears when a Great Commission run reaches AD 1900 (the start of Era 3), or at once by tapping Apostle difficulty or Age of Renewal on the mission screen, or Settings > See Full Mission Unlock. Restore Purchase is on that screen and in Settings. |
 
 This is the app's first IAP, so it must be attached to the 1.0 version page (In-App Purchases and Subscriptions section) and submitted with it.
 
 ## What it unlocks (matches the code)
-- Eras 2 to 5 of The Great Commission: Christendom and Print, Broadcast, Digital and Future Horizon (a free run pauses on the unlock screen at AD 500; progress is saved)
+- Eras 3 to 5 of The Great Commission: Broadcast, Digital and Future Horizon (a free run pauses on the unlock screen at AD 1900; progress is saved)
 - Age of Renewal mission
 - Apostle difficulty
 
-Free: Quick Modern Run, and Era 1 of The Great Commission, the Early Church, AD 33 to 500 (about 3.5 minutes at normal speed), on Pilgrim and Missionary. A full free win is possible in the Quick Modern Run.
+Free: Quick Modern Run, and Eras 1 and 2 of The Great Commission, the Early Church and Christendom and Print, AD 33 to 1900 (about 7.5 minutes at normal speed), on Pilgrim and Missionary. A full free win is possible in the Quick Modern Run.

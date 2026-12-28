@@ -120,8 +120,8 @@ describe('balance simulations (campaign)', () => {
   const rate = (xs: E.GameState[]) => xs.filter((s) => s.status === 'won').length / xs.length;
   const cache: Record<string, E.GameState[]> = {}; const R = (st: 'smart' | 'casual' | 'random' | 'idle', d: 'pilgrim' | 'missionary' | 'apostle') => (cache[st + d] ??= run(st, d));
   it('doing nothing always loses on every difficulty', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('idle', d))).toBe(0); });
-  it('build 6 is harder on every level: random buying rarely wins Missionary (build 5: 30%) and only sometimes wins Pilgrim (build 5: 100%)', () => { expect(rate(R('random', 'missionary'))).toBeLessThanOrEqual(0.15); const p = rate(R('random', 'pilgrim')); expect(p).toBeGreaterThanOrEqual(0.02); expect(p).toBeLessThanOrEqual(0.6); });
-  it('build 7 is harder: smart play wins about 55-80% on Missionary (build 6: 80%) and 20-50% on Apostle (build 6: 55%)', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.55); expect(m).toBeLessThanOrEqual(0.8); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.2); expect(a).toBeLessThanOrEqual(0.5); });
+  it('random buying rarely wins Missionary and does not always win Pilgrim, even after the 28 Dec drift cut on Eras 3 to 5', () => { expect(rate(R('random', 'missionary'))).toBeLessThanOrEqual(0.15); const p = rate(R('random', 'pilgrim')); expect(p).toBeGreaterThanOrEqual(0.02); expect(p).toBeLessThanOrEqual(0.85); });
+  it('after the 28 Dec drift cut, smart play still wins on Missionary and Apostle, while casual and random Apostle stay well short of a sure win', () => { const m = rate(R('smart', 'missionary')); expect(m).toBeGreaterThanOrEqual(0.55); const a = rate(R('smart', 'apostle')); expect(a).toBeGreaterThanOrEqual(0.2); expect(rate(R('casual', 'apostle'))).toBeLessThanOrEqual(0.5); expect(rate(R('random', 'apostle'))).toBeLessThanOrEqual(0.1); });
   it('scales difficulty and rewards a plan over random choices', () => { expect(rate(R('smart', 'pilgrim'))).toBeGreaterThanOrEqual(rate(R('smart', 'missionary'))); expect(rate(R('smart', 'missionary'))).toBeGreaterThan(rate(R('random', 'missionary')) + 0.3); expect(rate(R('smart', 'apostle'))).toBeGreaterThan(rate(R('random', 'apostle'))); });
   it('rewards strategy: smart play (missions, peace, weighing consequences) clearly beats buying a gift every month', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) expect(rate(R('smart', d))).toBeGreaterThanOrEqual(rate(R('casual', d))); for (const d of ['missionary', 'apostle'] as const) expect(rate(R('smart', d))).toBeGreaterThan(rate(R('casual', d)) + 0.3); });
   it('is well paced: wins take 8 to 12 minutes at 2x (16 to 24 at 1x) and give the Future Horizon real play time', () => {
@@ -164,16 +164,16 @@ describe('app shell', () => {
 import { FREE_CAMPAIGN_ERAS, FULL_UNLOCK_PRODUCT_ID, campaignLocked, canStart, difficultyOpen, grantFullUnlock, parseEntitlements, scenarioOpen } from '../src/engine/entitlements';
 describe('Full Mission Unlock', () => {
   it('uses the agreed product ID', () => { expect(FULL_UNLOCK_PRODUCT_ID).toBe('com.modernlifestudio.spreadthegospel.fullunlock'); });
-  it('keeps a free taste: Quick Modern Run and Era 1 of The Great Commission (AD 33 to 500) on Pilgrim and Missionary', () => {
+  it('keeps a free taste: Quick Modern Run and Eras 1 and 2 of The Great Commission (AD 33 to 1900) on Pilgrim and Missionary', () => {
     expect(scenarioOpen('modern', false)).toBe(true); expect(scenarioOpen('campaign', false)).toBe(true); expect(scenarioOpen('renewal', false)).toBe(false);
     expect(difficultyOpen('pilgrim', false)).toBe(true); expect(difficultyOpen('missionary', false)).toBe(true); expect(difficultyOpen('apostle', false)).toBe(false);
     expect(canStart('campaign', 'apostle', false)).toBe(false); expect(canStart('renewal', 'pilgrim', true)).toBe(true);
     const s = E.newGame({ origin: 'jerusalem', scenario: 'campaign', seed: 1 }); expect(campaignLocked(s, false)).toBe(false);
-    expect(FREE_CAMPAIGN_ERAS).toBe(1); s.era = 1; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false); s.era = 2; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false);
+    expect(FREE_CAMPAIGN_ERAS).toBe(2); s.era = 1; expect(campaignLocked(s, false)).toBe(false); expect(campaignLocked(s, true)).toBe(false); s.era = 2; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false); s.era = 3; expect(campaignLocked(s, false)).toBe(true); expect(campaignLocked(s, true)).toBe(false);
     const m = E.newGame({ origin: 'manila', scenario: 'modern', seed: 1 }); expect(campaignLocked(m, false)).toBe(false);
   });
-  it('shows the paywall at AD 500 (start of Era 2) after a real taste of Era 1 (at least 3 minutes at 1x)', () => { expect(E.eraStartDay('campaign', FREE_CAMPAIGN_ERAS)).toBeGreaterThan(0); expect(ERAS[FREE_CAMPAIGN_ERAS].startYear).toBe(500); expect((E.eraStartDay('campaign', FREE_CAMPAIGN_ERAS) * E.TICK_MS[1]) / 60000).toBeGreaterThanOrEqual(3); });
-  it('build 9: paywall, scenario card, Settings and end card all say only Era 1 (AD 33 to 500) is free', () => { const a = fs.readFileSync('App.tsx', 'utf8'); expect(a).toContain('AD 500 \\u00b7 ERA 2 OF 5'); expect(a).toContain('Free: Era 1, the Early Church (AD 33 to 500)'); expect(a).not.toMatch(/AD 33 to 1900|ERA 3 OF 5/); expect(a).toContain('Eras 2 to 5'); });
+  it('shows the paywall at AD 1900 (start of Era 3) after a real taste of Eras 1 and 2 (at least 3 minutes at 1x)', () => { expect(E.eraStartDay('campaign', FREE_CAMPAIGN_ERAS)).toBeGreaterThan(0); expect(ERAS[FREE_CAMPAIGN_ERAS].startYear).toBe(1900); expect(ERAS[FREE_CAMPAIGN_ERAS].id).toBe('broadcast'); expect((E.eraStartDay('campaign', FREE_CAMPAIGN_ERAS) * E.TICK_MS[1]) / 60000).toBeGreaterThanOrEqual(3); });
+  it('Option B: paywall, scenario card, Settings and end card all say Eras 1 and 2 (AD 33 to 1900) are free', () => { const a = fs.readFileSync('App.tsx', 'utf8'); expect(a).toContain('AD 1900 \\u00b7 ERA 3 OF 5'); expect(a).toContain('Free: Eras 1 and 2, AD 33 to 1900. Unlock Eras 3 to 5.'); expect(a).toContain('Eras 3 to 5'); expect(a).not.toMatch(/AD 500|ERA 2 OF 5|Eras 2 to 5|Era 1 of|Free: Era 1|only Era 1/); expect(a).not.toContain('Christendom & Print: abbeys'); });
   it('parses stored entitlements safely', () => { expect(parseEntitlements(null).fullUnlock).toBe(false); expect(parseEntitlements('garbage').fullUnlock).toBe(false); expect(parseEntitlements(JSON.stringify(grantFullUnlock('restore', 'x'))).fullUnlock).toBe(true); });
   it('has buy, restore, Terms and Privacy on the paywall and a restore button in Settings', () => {
     const a = fs.readFileSync('App.tsx', 'utf8'); for (const id of ['paywall-buy', 'paywall-restore', 'paywall-terms', 'paywall-privacy', 'paywall-later', 'settings-restore']) expect(a).toContain(id);
@@ -275,4 +275,42 @@ describe('strategy layer balance (build 6)', () => {
   it('no longer unlocks everything in era one (build 5: every Early Church gift owned halfway through era one)', () => { expect(runs('missionary').filter((x) => x.era1All).length).toBe(0); });
   it('makes opposing forces a regular part of play on every difficulty', () => { for (const d of ['pilgrim', 'missionary', 'apostle'] as const) { const xs = runs(d); expect(xs.reduce((a, x) => a + x.s.stats.pushbacks, 0) / xs.length).toBeGreaterThanOrEqual(10); expect(xs.every((x) => x.s.stats.peakTension >= 30)).toBe(true); } });
   it('forces trade-offs: even smart play cannot buy every gift', () => { const xs = runs('missionary'); expect(xs.reduce((a, x) => a + x.s.owned.length, 0) / xs.length).toBeLessThanOrEqual(GIFTS.length - 5); });
+});
+
+describe('player updates approved 28 Dec 2026', () => {
+  it('keeps Eras 1 and 2 drift unchanged and cuts Eras 3 to 5 secular drift by about 30%', () => {
+    const d = SCENARIOS.find((s) => s.id === 'campaign')!.eraDrift!;
+    expect(d.slice(0, 2)).toEqual([0.0195, 0.0234]);
+    const before = [0.0429, 0.0585, 0.0716];
+    d.slice(2).forEach((v, i) => { const cut = 1 - v / before[i]; expect(cut).toBeGreaterThan(0.28); expect(cut).toBeLessThan(0.32); });
+    expect(d.slice(2)).toEqual([0.03, 0.041, 0.0501]);
+  });
+  it('offers Lima, Peru as a South America starting city in the modern modes, not in the ancient campaign', () => {
+    const lima = ORIGINS.find((o) => o.id === 'lima')!;
+    expect(lima).toBeTruthy(); expect(lima.city).toBe('Lima'); expect(lima.region).toBe('southAmerica'); expect(lima.ancient).toBeUndefined();
+    expect(lima.trait.length).toBeGreaterThan(3); expect(lima.traitLine.length).toBeGreaterThan(3);
+    expect(new Set(ORIGINS.map((o) => o.id)).size).toBe(ORIGINS.length); expect(ORIGINS.length).toBe(9);
+    const m = E.newGame({ origin: 'lima', scenario: 'modern', seed: 3 }); expect(m.origin).toBe('lima');
+    expect(REGIONS.filter((r) => m.regions[r.id].reached).map((r) => r.id)).toEqual(['southAmerica']);
+    const rn = E.newGame({ origin: 'lima', scenario: 'renewal', seed: 3 }); expect(rn.origin).toBe('lima'); expect(rn.regions.southAmerica.reached).toBe(true);
+    const c = E.newGame({ origin: 'lima', scenario: 'campaign', seed: 3 }); expect(c.origin).toBe('jerusalem');
+    expect(E.mods(m).keep).toBeGreaterThan(E.mods(E.newGame({ origin: 'mexico', scenario: 'modern', seed: 3 })).keep);
+  });
+  it('adds three historic South America events tied to Lima in Era 2, with balanced two-choice trade-offs', () => {
+    for (const [id, year] of [['limacouncil', 1583], ['roseoflima', 1617], ['martindeporres', 1630]] as const) {
+      const e = EVENTS.find((x) => x.id === id)!;
+      expect(e).toBeTruthy(); expect(e.year).toBe(year); expect(e.region).toBe('southAmerica'); expect(e.eras).toEqual(['christendom']);
+      expect(E.eraIndexForYear(year)).toBe(1);
+      expect(e.a.fx.grace!).toBeLessThan(0); expect(e.a.fx.faithTarget!).toBeGreaterThan(0); expect(e.b.fx.grace!).toBeGreaterThan(0);
+      expect(e.body).toContain('Lima');
+    }
+    expect(EVENTS.find((e) => e.id === 'limacouncil')!.body).toContain('Toribio de Mogrovejo');
+    expect(EVENTS.find((e) => e.id === 'roseoflima')!.title).toContain('Rose of Lima');
+    expect(EVENTS.find((e) => e.id === 'martindeporres')!.body).toContain('Martin de Porres');
+  });
+  it('lets Lima be chosen by deep link', async () => {
+    const G = await import('../src/ui/growth');
+    expect(G.parseDeepLink('spreadthegospel://start/lima')).toEqual({ route: 'start', origin: 'lima' });
+    expect([...G.STG_ORIGINS].sort()).toEqual(ORIGINS.map((o) => o.id).sort());
+  });
 });

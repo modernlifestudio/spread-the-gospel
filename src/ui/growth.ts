@@ -310,7 +310,7 @@ export type DeepLinkRoute =
 
 export const DEEP_LINK_SCHEME = 'spreadthegospel';
 export const STG_SCENARIOS = ['campaign', 'modern', 'renewal'] as const;
-export const STG_ORIGINS = ['jerusalem', 'rome', 'antioch', 'alexandria', 'ireland', 'manila', 'mexico', 'kampala'] as const;
+export const STG_ORIGINS = ['jerusalem', 'rome', 'antioch', 'alexandria', 'ireland', 'manila', 'mexico', 'kampala', 'lima'] as const;
 export const STG_REGIONS = ['westernEurope', 'britishIsles', 'northernEurope', 'easternEurope', 'northAmerica', 'centralAmerica', 'southAmerica', 'subSaharanAfrica', 'mena', 'southAsia', 'eastAsia', 'southeastAsia', 'oceania', 'northAsia'] as const;
 export const STG_TREES = ['outreach', 'mercy', 'steadfast', 'paths'] as const;
 
