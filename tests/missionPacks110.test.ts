@@ -4,14 +4,14 @@ import { vi } from 'vitest';
 vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 import * as E from '../src/engine/game';
 import { EVENTS } from '../src/content/events';
-import { PACK_SCENARIOS, SCENARIO_BY_ID } from '../src/content/data';
+import { PACK_SCENARIOS, SCENARIO_BY_ID, type ScenarioId } from '../src/content/data';
 import { ALL_PRODUCT_IDS, FREE_ENTITLEMENTS, FULL_UNLOCK_PRODUCT_ID, PACK_IDS, PACK_PRODUCT_IDS, applyRestoredPurchases, canStart, grantFullUnlock, grantPack, packForProduct, packForScenario, parseEntitlements, scenarioOpen } from '../src/engine/entitlements';
 import { unlockedScenarios, DEFAULT_META } from '../src/ui/storage';
 import * as RT from '../src/engine/retention';
 import { parseDeepLink } from '../src/ui/growth';
 import { GAME_CENTER_RETENTION_ACHIEVEMENTS, GAME_CENTER_STREAK_LEADERBOARD_ID } from '../src/ui/gameCenter';
 
-const PACKS: any[] = ['apostles', 'americas', 'asia'];
+const PACKS = ['apostles', 'americas', 'asia'] as const;
 
 describe('Mission packs 1.1.0: content', () => {
   it('adds three pack scenarios, each with its own historic start', () => {
@@ -27,9 +27,9 @@ describe('Mission packs 1.1.0: content', () => {
   });
   it('never shows a pack event in another scenario, and pack runs do meet their own events', () => {
     const packIds = new Set(EVENTS.filter((e) => e.scenario).map((e) => e.id));
-    const seenIn = (scenario: any) => { const seen = new Set(); for (let seed = 1; seed <= 6; seed++) { const s = E.newGame({ origin: 'jerusalem', scenario, seed }); for (let d = 0; d < 4000 && s.status === 'playing'; d++) { E.tick(s); if (s.pending) { seen.add(s.pending.id); E.resolveEvent(s, E.canAfford(s, 'a') ? 'a' : 'b'); } } } return seen; };
-    for (const other of ['campaign', 'modern', 'renewal'] ) for (const id of seenIn(other)) expect(packIds.has(id)).toBe(false);
-    for (const pack of PACKS) { const seen = [...seenIn(pack)]; expect(seen.some((id) => EVENTS.find((e) => e.id === id)?.scenario === pack)).toBe(true); for (const id of seen) { const sc = EVENTS.find((e) => e.id === id)?.scenario; if (sc) expect(sc).toBe(pack); } }
+    const seenIn = (scenario: ScenarioId) => { const seen = new Set(); for (let seed = 1; seed <= 6; seed++) { const s = E.newGame({ origin: 'jerusalem', scenario, seed }); for (let d = 0; d < 4000 && s.status === 'playing'; d++) { E.tick(s); if (s.pending) { seen.add(s.pending.id); E.resolveEvent(s, E.canAfford(s, 'a') ? 'a' : 'b'); } } } return seen; };
+    for (const other of ['campaign', 'modern', 'renewal'] as ScenarioId[]) for (const id of seenIn(other) as Set<string>) expect(packIds.has(id)).toBe(false);
+    for (const pack of PACKS) { const seen = [...seenIn(pack)] as string[]; expect(seen.some((id) => EVENTS.find((e) => e.id === id)?.scenario === pack)).toBe(true); for (const id of seen) { const sc = EVENTS.find((e) => e.id === id)?.scenario; if (sc) expect(sc).toBe(pack); } }
   });
   it('keeps pack wording free of AI mentions', () => {
     const text = JSON.stringify(EVENTS.filter((e) => e.scenario)) + JSON.stringify(PACKS.map((p) => SCENARIO_BY_ID[p]));
@@ -104,7 +104,7 @@ describe('Daily goal, streaks, titles and achievements 1.1.0', () => {
   it('counts only progress of the right kind and completes at the target', () => {
     const day = '2026-12-29'; const goal = RT.goalForDay(day);
     let r = RT.refreshDay(RT.defaultRetention(), day);
-    const other = (['sparks', 'regions', 'decisions', 'gifts']).find((k) => k !== goal.kind)!;
+    const other = (['sparks', 'regions', 'decisions', 'gifts']).find((k) => k !== goal.kind)! as RT.GoalKind;
     r = RT.addGoalProgress(r, other, 10, day).state; expect(r.progress).toBe(0);
     let completed = false;
     for (let i = 0; i < goal.target; i++) { const res = RT.addGoalProgress(r, goal.kind, 1, day); r = res.state; completed = res.completed; if (i < goal.target - 1) expect(completed).toBe(false); }
