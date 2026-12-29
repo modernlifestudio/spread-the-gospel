@@ -1,4 +1,4 @@
-# Spread the Gospel 1.0.0 (9): App Store metadata (en-GB primary, add en-US)
+# Spread the Gospel 1.0.4 (15): App Store metadata (en-GB primary, add en-US)
 
 Paste-ready; generated and checked by scripts/build_store_metadata.py. Category: Games, subcategories Strategy and Simulation; secondary Education.
 
@@ -9,10 +9,10 @@ Spread the Gospel: Mission
 Christian World Strategy Game
 
 ## Keywords, en-GB
-catholic,bible,church,saints,missionary,evangelisation,apostles,faith,history,map,simulator,jesus
+catholic,church,saints,history,simulator,evangelisation,map,pope,religion,rome,prayer,holy,peace
 
 ## Keywords, en-US
-catholic,bible,church,saints,missionary,evangelism,apostles,faith,history,map,simulator,jesus,pope
+bible,faith,missionary,jesus,apostles,evangelism,offline,jerusalem,scripture,god,grace
 
 ## Promotional text (both locales)
 From AD 33 to radio, the internet and beyond: carry the Gospel through five eras of history and light up every region of the world.
@@ -63,10 +63,8 @@ Support: hello@modernlife.studio
 Privacy: https://modernlife.studio/spread-the-gospel-privacy-policy/
 Terms: https://modernlife.studio/terms/
 
-## What's New (both locales)
-First release. Carry the Gospel from AD 33 through five eras of history, from Roman roads to the Future Horizon.
-
-Apple does not show What's New on a first version; keep it ready for 1.0.1.
+## What's New (en-GB and en-US)
+You can now optionally sign up for new prayers, games and updates from Modern Life by email, whenever you like in Settings. Game Center now offers sign-in after your first achievement or when you open Game Center, and keeps the progress you earn before then.
 
 ## URLs
 - Support URL: https://modernlife.studio/contact/ (HTTP 200 on 13 Dec 2026; email hello@modernlife.studio)
@@ -79,10 +77,10 @@ Apple does not show What's New on a first version; keep it ready for 1.0.1.
 |---|---|---|---|
 | name | 26 | 30 | True |
 | subtitle | 29 | 30 | True |
-| keywords_en-GB | 97 | 100 | True |
-| keywords_en-US | 98 | 100 | True |
+| keywords_en-GB | 96 | 100 | True |
+| keywords_en-US | 86 | 100 | True |
 | promo | 131 | 170 | True |
-| whats_new | 112 | 4000 | True |
+| whats_new | 258 | 4000 | True |
 | description | 3448 | 4000 | True |
 | iap_display_name | 19 | 30 | True |
 | iap_description | 53 | 55 | True |

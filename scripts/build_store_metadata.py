@@ -2,10 +2,10 @@ import re, json
 meta = {
  'name': 'Spread the Gospel: Mission',
  'subtitle': 'Christian World Strategy Game',
- 'keywords_en-GB': 'catholic,bible,church,saints,missionary,evangelisation,apostles,faith,history,map,simulator,jesus',
- 'keywords_en-US': 'catholic,bible,church,saints,missionary,evangelism,apostles,faith,history,map,simulator,jesus,pope',
+ 'keywords_en-GB': 'catholic,church,saints,history,simulator,evangelisation,map,pope,religion,rome,prayer,holy,peace',
+ 'keywords_en-US': 'bible,faith,missionary,jesus,apostles,evangelism,offline,jerusalem,scripture,god,grace',
  'promo': 'From AD 33 to radio, the internet and beyond: carry the Gospel through five eras of history and light up every region of the world.',
- 'whats_new': 'First release. Carry the Gospel from AD 33 through five eras of history, from Roman roads to the Future Horizon.',
+ 'whats_new': 'You can now optionally sign up for new prayers, games and updates from Modern Life by email, whenever you like in Settings. Game Center now offers sign-in after your first achievement or when you open Game Center, and keeps the progress you earn before then.',
 }
 desc = open('description.txt').read().strip()
 limits = {'name':30,'subtitle':30,'keywords_en-GB':100,'keywords_en-US':100,'promo':170,'whats_new':4000}

@@ -57,3 +57,10 @@ export function listenForReminderTaps(onRoute: (route: string) => void): () => v
   n.consumeNotificationRoute().then((r) => { if (r) onRoute(r); }).catch(() => undefined);
   try { const sub = n.addListener('onNotificationTap', (e) => { if (e?.route) { n.consumeNotificationRoute().catch(() => undefined); onRoute(e.route); } }); return () => sub.remove(); } catch { return () => undefined; }
 }
+
+/** Opens an https link in the in-app browser; falls back to the system browser. True if either opened. */
+export async function openInAppBrowser(url: string): Promise<boolean> {
+  const n = native();
+  try { if (n?.openInAppBrowser && (await n.openInAppBrowser(url))) return true; } catch { /* fall back */ }
+  try { await Linking.openURL(url); return true; } catch { return false; }
+}

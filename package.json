@@ -1,6 +1,6 @@
 {
   "name": "spread-the-gospel",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -33,5 +33,14 @@
     "tsx": "^4.19.2",
     "typescript": "~5.6.3",
     "vitest": "^2.1.8"
+  },
+  "expo": {
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "exclude": [
+          "expo-av"
+        ]
+      }
+    }
   }
 }

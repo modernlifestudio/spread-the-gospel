@@ -14,6 +14,8 @@ export interface GrowthNativeModule {
   /** In-app App Store product sheet (SKStoreProductViewController). False if it could not be shown. */
   openStoreProduct(appId: string): Promise<boolean>;
   openSystemSettings(): Promise<boolean>;
+  /** In-app browser (SFSafariViewController) for https links. False if it could not be shown. */
+  openInAppBrowser?(url: string): Promise<boolean>;
   /** Route carried by a tapped reminder, once. */
   consumeNotificationRoute(): Promise<string | null>;
   addListener(event: 'onNotificationTap', listener: (e: { route: string }) => void): { remove(): void };

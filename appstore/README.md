@@ -30,7 +30,7 @@ Rebuild: npx expo export --platform web --output-dir dist-web; serve it; npx tsx
 | 3.1.2 | Not a subscription, so no subscription disclosures needed. Terms of Use and Privacy Policy links on the paywall anyway (both HTTP 200). |
 | 4.2 Minimum functionality | Rich native game; offline. |
 | 5.1.1 Privacy | Privacy Policy URL and in-app summary; Data Not Collected; no ATT. Privacy manifest in app.json. |
-| Export compliance | ITSAppUsesNonExemptEncryption false (Info.plist) and usesNonExemptEncryption false. |
+| Export compliance | ITSAppUsesNonExemptEncryption false (Info.plist). |
 | iPad | supportsTablet false: iPhone-only, runs in iPhone compatibility mode on iPad; no iPad screenshots needed. |
 | Launch screen | splash.png on navy #0B1E3D (contain), then a parchment loading view until saves load. |
 | Links | spread-the-gospel-privacy-policy/ (HTTP 200, 13 Dec 2026), terms/, contact/ (Support URL, HTTP 200), mailto support: all work. |

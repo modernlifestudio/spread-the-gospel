@@ -1,0 +1,12 @@
+{
+  "version": "1.0.4",
+  "build": "15",
+  "keywords": {
+    "en-GB": "catholic,church,saints,history,simulator,evangelisation,map,pope,religion,rome,prayer,holy,peace",
+    "en-US": "bible,faith,missionary,jesus,apostles,evangelism,offline,jerusalem,scripture,god,grace"
+  },
+  "whatsNew": {
+    "en-GB": "You can now optionally sign up for new prayers, games and updates from Modern Life by email, whenever you like in Settings. Game Center now offers sign-in after your first achievement or when you open Game Center, and keeps the progress you earn before then.",
+    "en-US": "You can now optionally sign up for new prayers, games and updates from Modern Life by email, whenever you like in Settings. Game Center now offers sign-in after your first achievement or when you open Game Center, and keeps the progress you earn before then."
+  }
+}

@@ -107,32 +107,203 @@ export async function openGameCenterDashboard(state: GameCenterDashboardState = 
   const n = getNative();
   if (!n) return false;
   try {
-    if (!n.isAuthenticated()) {
-      const ok = await n.authenticate();
-      if (!ok) return false;
-    }
+    await ensureLoaded();
+    const ok = await authenticate(n);
+    if (!ok) return false;
+    await flushGameCenter();
     return await n.showDashboard(state);
   } catch {
     return false;
   }
 }
 
-export async function syncGameCenter(s: GameState): Promise<void> {
+// ---------------------------------------------------------------- deferred sign-in
+// Game Center sign-in is never requested at launch. It is asked on the first achievement earned
+// during play, or whenever the player opens Game Center (dashboard, achievements or leaderboards).
+
+export type GameCenterTrigger = 'launch' | 'achievement' | 'dashboard';
+
+export function shouldAuthenticateGameCenter(trigger: GameCenterTrigger, alreadyTriedForAchievement: boolean): boolean {
+  if (trigger === 'launch') return false;
+  if (trigger === 'achievement') return !alreadyTriedForAchievement;
+  return true;
+}
+
+export const GAME_CENTER_TRIED_KEY = 'stg-gc-achievement-auth-tried-v1';
+export const GAME_CENTER_PENDING_KEY = 'stg-gc-pending-progress-v1';
+
+interface GameCenterStore {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
+let pendingStore: GameCenterStore | null = null;
+const pendingProgress = new Map<string, number>();
+let pendingBestDays = Number.POSITIVE_INFINITY;
+let loading: Promise<void> | null = null;
+let writes: Promise<void> = Promise.resolve();
+let savedSnapshot = '';
+
+/** Lets progress earned before sign-in survive an app restart. */
+export async function configureGameCenterStore(store: GameCenterStore): Promise<void> {
+  if (loading) return loading;
+  pendingStore = store;
+  loading = (async () => {
+    try {
+      const raw = await store.getItem(GAME_CENTER_PENDING_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { progress?: Record<string, number>; score?: number };
+      for (const [id, v] of Object.entries(saved.progress ?? {})) {
+        if (typeof v === 'number' && Number.isFinite(v) && v > 0 && v > (pendingProgress.get(id) ?? 0)) pendingProgress.set(id, Math.min(100, v));
+      }
+      if (typeof saved.score === 'number' && Number.isFinite(saved.score) && saved.score > 0 && saved.score < pendingBestDays) pendingBestDays = saved.score;
+      savedSnapshot = raw;
+    } catch { /* ignore */ }
+  })();
+  await loading;
+  await persistPending();
+}
+
+async function ensureLoaded(): Promise<void> { if (loading) await loading; }
+
+async function persistPending(): Promise<void> {
+  if (!pendingStore) return;
+  const store = pendingStore;
+  const snapshot = JSON.stringify({ progress: Object.fromEntries(pendingProgress), score: Number.isFinite(pendingBestDays) ? pendingBestDays : 0 });
+  if (snapshot !== savedSnapshot && (snapshot !== JSON.stringify({ progress: {}, score: 0 }) || savedSnapshot !== '')) {
+    savedSnapshot = snapshot;
+    writes = writes.then(() => store.setItem(GAME_CENTER_PENDING_KEY, snapshot)).catch(() => { savedSnapshot = ''; });
+  }
+  await writes;
+}
+
+export function isGameCenterSignedIn(): boolean {
   const n = getNative();
-  if (!n || !n.isAuthenticated()) return;
-  const items = evaluateGameCenterAchievements(s);
-  for (const item of items) {
-    const prev = reportedProgress.get(item.id) ?? 0;
-    if (item.percent > prev) {
-      reportedProgress.set(item.id, item.percent);
-      n.reportAchievement(item.id, item.percent).catch(() => undefined);
+  if (!n) return false;
+  try {
+    return n.isAuthenticated();
+  } catch {
+    return false;
+  }
+}
+
+/** True once any Game Center achievement has reached 100%. */
+export function hasEarnedGameCenterAchievement(): boolean {
+  for (const v of pendingProgress.values()) if (v >= 100) return true;
+  return false;
+}
+
+let authInFlight: Promise<boolean> | null = null;
+let achievementAuthTried = false;
+
+async function rememberAuth(ok: boolean): Promise<void> {
+  if (!pendingStore) return;
+  try { await pendingStore.setItem(GAME_CENTER_TRIED_KEY, ok ? 'signed-in' : '1'); } catch { /* ignore */ }
+}
+
+function authenticate(n: GameCenterNative): Promise<boolean> {
+  if (n.isAuthenticated()) return Promise.resolve(true);
+  if (authInFlight) return authInFlight;
+  authInFlight = (async () => {
+    let ok = false;
+    try { ok = await n.authenticate(); } catch { ok = false; }
+    await rememberAuth(ok);
+    if (ok) await flushGameCenter();
+    return ok;
+  })().finally(() => { authInFlight = null; });
+  return authInFlight;
+}
+
+/** Called during play when an achievement has been earned. Players who declined are not asked again automatically;
+ * players who previously signed in are reconnected once per app run, during play, never at launch. */
+export async function authenticateGameCenterForAchievement(): Promise<boolean> {
+  const n = getNative();
+  if (!n) return false;
+  try {
+    await ensureLoaded();
+    if (n.isAuthenticated()) { await flushGameCenter(); return true; }
+    if (!hasEarnedGameCenterAchievement() || achievementAuthTried) return false;
+    achievementAuthTried = true;
+    let previous: string | null = null;
+    try { previous = pendingStore ? await pendingStore.getItem(GAME_CENTER_TRIED_KEY) : null; } catch { /* ignore */ }
+    if (!shouldAuthenticateGameCenter('achievement', previous === '1')) return false;
+    return await authenticate(n);
+  } catch {
+    return false;
+  }
+}
+
+/** The player opened Achievements or Game Center: sign in if needed, then report. */
+export async function authenticateGameCenterExplicit(): Promise<boolean> {
+  const n = getNative();
+  if (!n) return false;
+  try {
+    await ensureLoaded();
+    const ok = await authenticate(n);
+    if (ok) await flushGameCenter();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Reports everything earned so far, including progress made before sign-in. Never asks for sign-in. */
+export async function reportPendingGameCenter(): Promise<void> {
+  try { await ensureLoaded(); await flushGameCenter(); } catch { /* ignore */ }
+}
+
+/** Recover a completed campaign from lifetime records saved by earlier versions. */
+export async function queuePreviousGameCenterWins(wins: number, bestDays: number | null): Promise<void> {
+  await ensureLoaded();
+  if (wins > 0) {
+    pendingProgress.set('stg_full_campaign', 100);
+    if (typeof bestDays === 'number' && bestDays > 0) {
+      const days = Math.round(bestDays);
+      if (days > 0 && days < pendingBestDays) pendingBestDays = days;
+      if (bestDays <= SWIFT_WITNESS_MAX_DAYS) pendingProgress.set('stg_swift_witness', 100);
     }
+    await persistPending();
+  }
+}
+
+export async function syncGameCenter(s: GameState): Promise<void> {
+  // Capture progress immediately, even before Game Center sign-in or before the saved queue has loaded.
+  for (const item of evaluateGameCenterAchievements(s)) {
+    if (item.percent > (pendingProgress.get(item.id) ?? 0)) pendingProgress.set(item.id, item.percent);
   }
   if (s.status === 'won' && s.day > 0) {
     const days = Math.round(s.day);
-    if (days < bestSubmittedDays) {
-      bestSubmittedDays = days;
-      n.submitScore(GAME_CENTER_LEADERBOARD_ID, days).catch(() => undefined);
+    if (days > 0 && days < pendingBestDays) pendingBestDays = days;
+  }
+  await ensureLoaded();
+  await persistPending();
+  await flushGameCenter();
+}
+
+async function flushGameCenter(): Promise<void> {
+  const n = getNative();
+  if (!n || !n.isAuthenticated()) return;
+  for (const [id, percent] of pendingProgress) {
+    const prev = reportedProgress.get(id) ?? 0;
+    if (percent > prev) {
+      reportedProgress.set(id, percent);
+      const failed = () => { if (reportedProgress.get(id) === percent) { if (prev > 0) reportedProgress.set(id, prev); else reportedProgress.delete(id); } };
+      try {
+        n.reportAchievement(id, percent).then((ok) => { if (ok === false) failed(); }, failed);
+      } catch { failed(); }
     }
+  }
+  await flushScore(n);
+}
+
+async function flushScore(n: GameCenterNative): Promise<void> {
+  if (pendingBestDays < bestSubmittedDays) {
+    const previous = bestSubmittedDays;
+    const days = pendingBestDays;
+    bestSubmittedDays = days;
+    const failed = () => { if (bestSubmittedDays === days) bestSubmittedDays = previous; };
+    try {
+      n.submitScore(GAME_CENTER_LEADERBOARD_ID, days).then((ok) => { if (ok === false) failed(); }, failed);
+    } catch { failed(); }
   }
 }

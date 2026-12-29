@@ -8,13 +8,15 @@ import { Audio } from 'expo-av';
 import { C, SERIF } from './src/ui/theme';
 import { GEO, MAP_H, MAP_W, dotsPath, litColour } from './src/ui/atlas';
 import * as E from './src/engine/game';
-import { authenticateGameCenter, openGameCenterDashboard, setGameCenterAccessPoint, syncGameCenter } from './src/ui/gameCenter';
+import { authenticateGameCenterForAchievement, configureGameCenterStore, evaluateGameCenterAchievements, isGameCenterSignedIn, openGameCenterDashboard, queuePreviousGameCenterWins, reportPendingGameCenter, setGameCenterAccessPoint, syncGameCenter } from './src/ui/gameCenter';
+import * as EU from './modules/email-updates/emailUpdates';
+import { EmailUpdatesForm, type EmailPalette } from './modules/email-updates/EmailUpdatesUI';
 import { WORKS, DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type MissionId, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
 import { campaignLocked, canStart } from './src/engine/entitlements';
 import { fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, restorePurchases } from './src/ui/iap';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
 import * as GR from './src/ui/growth';
-import { askNotificationPermission, cancelReminders, growthStore, listenForReminderTaps, notificationPermission, openCrossLinkApp, openSystemSettings, openWebLink, requestNativeReview, scheduleWeeklyReminder } from './src/ui/growthNative';
+import { askNotificationPermission, cancelReminders, growthStore, listenForReminderTaps, notificationPermission, openCrossLinkApp, openInAppBrowser, openSystemSettings, openWebLink, requestNativeReview, scheduleWeeklyReminder } from './src/ui/growthNative';
 
 const REMINDER_TITLE = 'Spread the Gospel';
 const REMINDER_BODY = 'Your mission is waiting. Continue carrying the light to every region.';
@@ -22,8 +24,9 @@ const REMINDER_BODY = 'Your mission is waiting. Continue carrying the light to e
 /** App Store page added to shared results so a share leads straight to the App Store. */
 const APP_STORE_LINK = 'https://apps.apple.com/app/id6846736972';
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
-type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock' };
-const BUILD_LABEL = '1.0.0 (9)';
+type Sheet = null | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock' };
+const BUILD_LABEL = '1.0.4 (15)';
+const EMAIL_PALETTE: EmailPalette = { card: C.white, text: C.ink, sub: C.sub, border: C.line, accent: C.blue, accentText: C.white, field: C.parchment, error: C.danger, good: C.green };
 let MAP_SCALE = 0.95; let VIEW_W = MAP_W * MAP_SCALE; let VIEW_H = MAP_H * MAP_SCALE;
 function setMapScale(h: number) { MAP_SCALE = Math.max(0.45, Math.min(1.9, h / MAP_H)); VIEW_W = MAP_W * MAP_SCALE; VIEW_H = MAP_H * MAP_SCALE; }
 const pct = (f: number) => Math.round(f * 100) + '%';
@@ -92,6 +95,12 @@ function Root() {
   const buyUnlock = async () => { const r = await purchaseFullUnlock(); setFull(r.entitlements.fullUnlock); if (r.ok) { trackGrowth('purchase', { product: 'full_unlock' }); buzz('success'); play('bless'); redraw(); } return r.message; };
   const restoreUnlock = async () => { const r = await restorePurchases(); setFull(r.entitlements.fullUnlock); if (r.ok) redraw(); return r.message; };
   useEffect(() => { (async () => { const [m, r, gs] = await Promise.all([loadMeta(), loadRun(), GR.loadGrowth(growthStore)]); setMeta(m); setSaved(r); savedRef.current = r; setReady(true);
+    // Preserve earlier progress without asking for Game Center sign-in at launch.
+    (async () => {
+      await configureGameCenterStore(growthStore);
+      await queuePreviousGameCenterWins(m.wins, m.bestDays);
+      if (r) await syncGameCenter(r);
+    })().catch(() => undefined);
     const existing = !!r || m.played > 0 || m.tutorialDone || m.wins > 0;
     const g0 = GR.startSession(gs, Date.now(), existing, m.rated); growthRef.current = g0; setGrowth(g0); GR.saveGrowth(growthStore, g0); setGrowthReady(true);
     if (m.tutorialDone) updateGrowth((g) => GR.markOnboardingComplete(g, Date.now()));
@@ -110,7 +119,36 @@ function Root() {
       if (s.status !== before) finish(s); redraw(); }, E.TICK_MS[speed === 2 ? 2 : 1]);
     return () => clearInterval(id);
   }, [screen, paused, speed]);
-  useEffect(() => { authenticateGameCenter().then((ok) => { if (ok) setGameCenterAccessPoint(true); }).catch(() => undefined); }, []);
+  // ---- Game Center: queue progress on the device; sign in only on an achievement during play or when the player opens Game Center.
+  const [gcReady, setGcReady] = useState(false);
+  const gcAuthActive = useRef(false);
+  useEffect(() => { configureGameCenterStore(growthStore).then(() => setGcReady(true)).catch(() => undefined); }, []);
+  const gcProgress = g ? evaluateGameCenterAchievements(g).map((x) => x.id + ':' + x.percent).join(',') + ':' + g.status : '';
+  const gcCanPrompt = screen === 'game' && tutorial < 0 && !sheet;
+  useEffect(() => {
+    if (!ready || !gcReady || !g) return;
+    (async () => {
+      await syncGameCenter(g);
+      if (!gcCanPrompt || screenRef.current !== 'game' || tutorialRef.current >= 0) return;
+      if (!evaluateGameCenterAchievements(g).some((x) => x.percent >= 100) && !isGameCenterSignedIn()) return;
+      if (isGameCenterSignedIn()) { await reportPendingGameCenter(); return; }
+      if (gcAuthActive.current) return;
+      gcAuthActive.current = true;
+      try {
+        const ok = await authenticateGameCenterForAchievement();
+        if (ok) setGameCenterAccessPoint((screenRef.current as string) === 'title');
+      } finally { gcAuthActive.current = false; }
+    })().catch(() => undefined);
+  }, [ready, gcReady, g, gcProgress, gcCanPrompt]);
+  const openAchievements = async (which: 'default' | 'achievements' = 'default') => {
+    try {
+      await configureGameCenterStore(growthStore);
+      if (savedRef.current && savedRef.current !== gRef.current) await syncGameCenter(savedRef.current);
+      if (gRef.current) await syncGameCenter(gRef.current);
+    } catch { /* the stored queue is still reported */ }
+    const ok = await openGameCenterDashboard(which);
+    if (!ok) flash('Sign in to Game Center in iOS Settings to view achievements and leaderboards');
+  };
   useEffect(() => { setGameCenterAccessPoint(screen === 'title' && !sheet); }, [screen, sheet]);
   useEffect(() => { const sub = AppState.addEventListener('change', (st) => { if (st !== 'active' && gRef.current) { saveRun(gRef.current); setSpeed(0); } }); return () => sub.remove(); }, []);
   const finish = (s: E.GameState) => {
@@ -184,11 +222,36 @@ function Root() {
   const busyNow = !!sheet || moreApps || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || toast !== null;
   const notifDue = !!growth && GR.shouldOfferNotifications(growth, { now: Date.now(), onboarding: onboardingNow, busy: busyNow, purchasing: paywallOpen });
 
+  // ---- Optional email updates: from the 3rd session, snoozed 30 days by "Not now", hidden after subscribing.
+  const emailVisibleRef = useRef(false);
+  const [emailState, setEmailState] = useState<EU.EmailUpdatesState | null>(null); const emailRef = useRef<EU.EmailUpdatesState | null>(null);
+  const emailLoad = useRef<Promise<EU.EmailUpdatesState> | null>(null); const emailWrites = useRef<Promise<void>>(Promise.resolve());
+  const [emailClock, setEmailClock] = useState(0);
+  const ensureEmail = (): Promise<EU.EmailUpdatesState> => {
+    if (!emailLoad.current) emailLoad.current = EU.loadEmailUpdates(growthStore).then((x) => { emailRef.current = x; setEmailState(x); return x; });
+    return emailLoad.current;
+  };
+  const updateEmail = (fn: (e: EU.EmailUpdatesState) => EU.EmailUpdatesState) => {
+    ensureEmail().then(() => {
+      const cur = emailRef.current; if (!cur) return;
+      const n = fn(cur); emailRef.current = n; setEmailState(n);
+      emailWrites.current = emailWrites.current.then(() => EU.saveEmailUpdates(growthStore, n)).catch(() => undefined);
+    }).catch(() => undefined);
+  };
+  useEffect(() => { ensureEmail().catch(() => undefined); }, []);
+  useEffect(() => {
+    const until = emailState?.dismissedUntil ?? 0; const wait = until - Date.now();
+    if (wait <= 0) return;
+    const t = setTimeout(() => setEmailClock((x) => x + 1), Math.min(wait + 50, 2147483647));
+    return () => clearTimeout(t);
+  }, [emailState?.dismissedUntil, emailClock]);
+
   // ---- Native review prompt (Apple decides whether it appears). Never in onboarding or before the 3rd session.
   useEffect(() => {
     if (!growthReady || !growth) return;
     const t = setTimeout(() => {
       const cur = growthRef.current; if (!cur) return;
+      if (emailVisibleRef.current) return;
       if (!GR.canRequestReview(cur, { now: Date.now(), onboarding: onboardingNow, purchasing: paywallOpen, busy: busyNow, notificationOfferDue: notifDue })) return;
       updateGrowth((g) => GR.recordReviewRequest(g, Date.now()));
       requestNativeReview().catch(() => undefined);
@@ -200,6 +263,14 @@ function Root() {
   useEffect(() => { if (notifDue && !offerOpen) { setOfferOpen(true); updateGrowth((g) => GR.recordNotificationOffer(g, Date.now())); } }, [notifDue, offerOpen]);
   useEffect(() => { if (offerOpen && (onboardingNow || paywallOpen)) setOfferOpen(false); }, [offerOpen, onboardingNow, paywallOpen]);
   const showOffer = offerOpen && !onboardingNow && !paywallOpen && !busyNow;
+  const showEmailCard = !!emailState && !!growth && screen === 'title' && EU.shouldShowEmailCard(emailState, { sessions: growth.sessions, now: Date.now(), onboarding: onboardingNow, busy: busyNow || notifDue || offerOpen, purchasing: paywallOpen });
+  emailVisibleRef.current = showEmailCard;
+  const emailShownSession = useRef(0);
+  useEffect(() => {
+    if (!showEmailCard || !growth || emailShownSession.current === growth.sessions) return;
+    emailShownSession.current = growth.sessions;
+    updateEmail((e) => EU.recordEmailEvent(e, 'email_signup_shown', Date.now(), { placement: 'card' }));
+  }, [showEmailCard, growth?.sessions]);
   const turnOnReminders = async () => {
     setOfferOpen(false);
     const ok = await askNotificationPermission();
@@ -222,14 +293,31 @@ function Root() {
   const paywallVisible = sheet?.k === 'unlock' || (!!g && screen === 'game' && campaignLocked(g, full) && g.status === 'playing' && !sheet);
   useEffect(() => { if (paywallVisible) trackGrowth('paywall_view', { placement: sheet?.k === 'unlock' ? 'sheet' : 'era_gate' }); }, [paywallVisible]);
 
+  const emailOutcome = (placement: 'card' | 'settings') => (o: EU.SubscribeOutcome) => {
+    if (o.kind === 'invalid') return;
+    updateEmail((e) => {
+      const now = Date.now();
+      let n = EU.recordEmailEvent(e, 'email_signup_submitted', now, { placement });
+      if (o.kind === 'subscribed') n = EU.recordEmailEvent(EU.markEmailSubscribed(n, now), 'email_signup_succeeded', now, { placement });
+      else if (o.kind === 'fallback') n = EU.recordEmailEvent({ ...n, browserOpened: true }, 'email_signup_fallback_opened', now, { placement });
+      else n = EU.recordEmailEvent(n, 'email_signup_failed', now, { placement });
+      return n;
+    });
+  };
+  const confirmEmail = () => updateEmail((e) => EU.recordEmailEvent(EU.markEmailSubscribed(e, Date.now()), 'email_signup_succeeded', Date.now(), { placement: 'confirmation' }));
+  const emailForm = (placement: 'card' | 'settings') => emailState ? <EmailUpdatesForm palette={EMAIL_PALETTE} subscribed={emailState.subscribed} browserOpened={!!emailState.browserOpened} placement={placement} openFallback={openInAppBrowser} onOutcome={emailOutcome(placement)} onConfirmSubscribed={() => { confirmEmail(); if (placement === 'settings') setSheet({ k: 'settings' }); }} dismissLabel={placement === 'card' ? EU.EMAIL_COPY.notNow : EU.EMAIL_COPY.close} onDismiss={() => {
+    if (placement === 'card') updateEmail((e) => e.subscribed ? e : EU.dismissEmailCard(e, Date.now()));
+    else setSheet({ k: 'settings' });
+  }} /> : null;
+
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
   const promptCards = <>{showOffer ? <ReminderCard onTurnOn={turnOnReminders} onNotNow={notNowReminders} /> : null}{moreApps ? <MoreAppsSheet onOpen={openCrossLink} onClose={() => setMoreApps(false)} /> : null}</>;
-  const overlay = sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(null)} onLegal={openLegal} /> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
-    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={() => share('settings')} onRate={rate} reminders={!!growth?.notif.enabled} onToggleReminders={toggleReminders} reminderNote={reminderNote} onMoreApps={() => setMoreApps(true)} onContact={contact} onGameCenter={async () => { const ok = await openGameCenterDashboard('default'); if (!ok) flash('Sign in to Game Center in iOS Settings to view achievements and leaderboards'); }} /> : <Legal doc={sheet.doc} />}
+  const overlay = sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(null)} onLegal={openLegal} /> : sheet?.k === 'email' ? <SheetView title="Email updates" onClose={() => setSheet({ k: 'settings' })}><Card>{emailForm('settings')}</Card></SheetView> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
+    {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={() => share('settings')} onRate={rate} reminders={!!growth?.notif.enabled} onToggleReminders={toggleReminders} reminderNote={reminderNote} onMoreApps={() => setMoreApps(true)} onContact={contact} onGameCenter={() => { openAchievements('default').catch(() => undefined); }} onEmailUpdates={() => { ensureEmail().then(() => { updateEmail((e) => EU.recordEmailEvent(e, 'email_signup_settings_opened', Date.now(), { placement: 'settings' })); setSheet({ k: 'email' }); }).catch(() => undefined); }} /> : <Legal doc={sheet.doc} />}
   </SheetView> : null;
 
   if (screen !== 'game' || !g) return (<SafeAreaView style={{ flex: 1, backgroundColor: C.parchment }}><StatusBar style="dark" />
-    {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} />
+    {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} emailCard={showEmailCard ? <View testID="email-updates-card" style={{ backgroundColor: C.white, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.line, marginTop: 16 }}>{emailForm('card')}</View> : null} />
       : <Setup meta={meta} full={full} onLocked={() => setSheet({ k: 'unlock' })} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
     {overlay}{promptCards}</SafeAreaView>);
 
@@ -306,7 +394,7 @@ function Stat(p: { label: string; value: string; gold?: boolean; testID?: string
 function SheetView(p: { title: string; sub?: string; head?: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
   return <View style={st.scrim}><View style={st.sheet}><View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 6 }}><View style={{ flex: 1 }}><T s={24} serif b>{p.title}</T>{p.sub ? <T s={13} c={C.gold} b mt={2}>{p.sub}</T> : null}</View><Pressable testID="sheet-close" onPress={p.onClose} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#EFE9DC', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 20, color: C.blue }}>{'\u2715'}</Text></Pressable></View>
     {p.head ? <View testID="sheet-head" style={{ paddingHorizontal: 16, paddingBottom: 8 }}>{p.head}</View> : null}
-    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, paddingBottom: 40 }}>{p.children}</ScrollView></View></View>;
+    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingTop: 0, paddingBottom: 40 }}>{p.children}</ScrollView></View></View>;
 }
 /** Gift tree tabs: pinned above the sheet's scrolling list so they are never scrolled out of view or cut off. */
 function TreeTabs(p: { tree: TreeId; setTree: (t: TreeId) => void }) {
@@ -352,8 +440,8 @@ function RegionInspector(p: { g: E.GameState; id: RegionId; onMission: (k: Missi
     <Card><T s={12} b c={C.sub}>PATRON SAINT</T><T serif s={17} mt={4}>{s.lit ? r.patron : r.patron + ' (named when illuminated)'}</T></Card>
   </>;
 }
-function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => void; onNew: () => void; onSettings: () => void }) {
-  return <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => void; onNew: () => void; onSettings: () => void; emailCard?: React.ReactNode }) {
+  return <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Pressable testID="title-settings" onPress={p.onSettings} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: 20, color: C.blue }}>{'\u2699'}</Text></Pressable></View>
     <T s={13} b c={C.gold} center mt={6}>{'\u2726  A GLOBAL MISSION  \u2726'}</T>
     <T s={40} serif b c={C.blue} center mt={2}>Spread the Gospel</T>
@@ -362,6 +450,7 @@ function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => voi
     <T s={16} center mt={16}>Carry the Gospel from one small community to every corner of the world. Gather Grace, choose your gifts, and watch the map light up in gold.</T>
     {p.saved ? <Btn testID="continue" label={'Continue \u00b7 ' + E.dateLabel(p.saved)} onPress={p.onContinue} /> : null}
     <Btn testID="new-mission" kind={p.saved ? 'blue' : 'gold'} label="New Mission" onPress={p.onNew} />
+    {p.emailCard ?? null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}><Stat label="Missions won" value={String(p.meta.wins)} /><Stat label="Best score" value={String(p.meta.best)} /><Stat label="Saints" value={p.meta.saints.length + '/14'} /></View>
   </ScrollView>;
 }
@@ -393,7 +482,7 @@ function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () 
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
-function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; full: boolean; onUnlock: () => void; onRestore: () => Promise<string>; onShare: () => void; onRate: () => void; onContact: () => void; onGameCenter: () => void; reminders: boolean; onToggleReminders: (on: boolean) => void; reminderNote: string | null; onMoreApps: () => void }) {
+function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onTutorial: () => void; onLegal: (d: 'privacy' | 'terms') => void; full: boolean; onUnlock: () => void; onRestore: () => Promise<string>; onShare: () => void; onRate: () => void; onContact: () => void; onGameCenter: () => void; reminders: boolean; onToggleReminders: (on: boolean) => void; reminderNote: string | null; onMoreApps: () => void; onEmailUpdates: () => void }) {
   const Toggle = (q: { label: string; on: boolean; k: 'sound' | 'haptics' }) => <Pressable testID={'toggle-' + q.k} onPress={() => p.setMeta((m) => ({ ...m, [q.k]: !m[q.k] }))} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 }}><T b>{q.label}</T><View style={{ width: 52, height: 30, borderRadius: 15, backgroundColor: q.on ? C.gold : '#D5D0C4', padding: 3, alignItems: q.on ? 'flex-end' : 'flex-start' }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.white }} /></View></Pressable>;
   return <>
     <Card><Toggle label="Sound" on={p.meta.sound} k="sound" /><Toggle label="Haptics" on={p.meta.haptics} k="haptics" />
@@ -401,12 +490,13 @@ function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onT
       {p.reminderNote ? <><T s={13} c={C.sub}>{p.reminderNote}</T><Btn kind="quiet" small testID="open-ios-settings" label="Open iPhone Settings" onPress={() => { openSystemSettings(); }} /></> : null}</Card>
     <UnlockCard full={p.full} onUnlock={p.onUnlock} onRestore={p.onRestore} />
     <Card><Btn kind="quiet" small testID="game-center" label="Game Center" onPress={p.onGameCenter} /><Btn kind="quiet" small testID="replay-tutorial" label="Replay tutorial" onPress={p.onTutorial} /><Btn kind="quiet" small testID="share-app" label="Share Spread the Gospel" onPress={p.onShare} /><Btn kind="quiet" small testID="more-apps" label="More from Modern Life Studio" onPress={p.onMoreApps} /><Btn kind="quiet" small testID="rate" label="Rate Spread the Gospel" onPress={p.onRate} /></Card>
+    <Card><Pressable testID="settings-email-updates" accessibilityRole="button" accessibilityLabel="Email updates" onPress={p.onEmailUpdates} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><T b c={C.blue}>Email updates</T><T c={C.sub}>{'\u203a'}</T></Pressable></Card>
     <Card><Btn kind="quiet" small testID="privacy" label="Privacy Policy" onPress={() => p.onLegal('privacy')} /><Btn kind="quiet" small testID="terms" label="Terms of Use" onPress={() => p.onLegal('terms')} /><Btn kind="quiet" small testID="contact" label={'Contact \u00b7 ' + SUPPORT.email} onPress={p.onContact} /></Card>
     <T s={12} c={C.sub} center mt={14}>{'Spread the Gospel ' + BUILD_LABEL + ' \u00b7 Modern Life Studio\nA game of hope inspired by the missionary saints. Regions and figures are simplified for play.'}</T>
   </>;
 }
 function Legal(p: { doc: 'privacy' | 'terms' }) {
-  const body = p.doc === 'privacy' ? 'Spread the Gospel does not collect, sell or share personal data. Your progress, scores and settings are stored only on your device. There are no accounts, no advertising and no tracking. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. The optional Full Mission Unlock is a one-time in-app purchase made through the App Store and governed by the Apple Media Services Terms and Conditions. It can be restored free of charge from Settings on any device signed in to the same Apple Account.';
+  const body = p.doc === 'privacy' ? 'Spread the Gospel does not sell your personal data. Your progress, scores and settings are stored on your device. There are no accounts, no advertising and no tracking. If you choose to sign up for email updates, your email address is sent to Modern Life through Substack, which sends you new prayers, games and updates. Signing up is optional, and you can unsubscribe at any time using the link in any email. If you connect Game Center, your achievements and scores are shared with Apple Game Center. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. The optional Full Mission Unlock is a one-time in-app purchase made through the App Store and governed by the Apple Media Services Terms and Conditions. It can be restored free of charge from Settings on any device signed in to the same Apple Account.';
   return <><Card><T>{body}</T></Card><Btn kind="quiet" small label={'Read the full ' + (p.doc === 'privacy' ? 'Privacy Policy' : 'Terms') + ' online'} onPress={() => Linking.openURL(p.doc === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined)} /></>;
 }
 function UnlockCard(p: { full: boolean; onUnlock: () => void; onRestore: () => Promise<string> }) {

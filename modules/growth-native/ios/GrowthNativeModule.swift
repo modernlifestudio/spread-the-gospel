@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import SafariServices
 import StoreKit
 import UIKit
 import UserNotifications
@@ -85,6 +86,15 @@ public class GrowthNativeModule: Module {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
       }
       return true
+    }
+
+    /// In-app browser (SFSafariViewController), used if the email sign-up request cannot be completed directly.
+    AsyncFunction("openInAppBrowser") { (url: String, promise: Promise) in
+      DispatchQueue.main.async {
+        guard let link = URL(string: url), link.scheme == "https", let root = GrowthNativeModule.topViewController() else { promise.resolve(false); return }
+        let browser = SFSafariViewController(url: link)
+        root.present(browser, animated: true) { promise.resolve(true) }
+      }
     }
 
     AsyncFunction("consumeNotificationRoute") { () -> String? in

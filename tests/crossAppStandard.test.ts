@@ -240,7 +240,12 @@ describe('on-device analytics', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
     expect(Object.keys(pkg.dependencies).some((d) => /amplitude|segment\.io|firebase|mixpanel|posthog|sentry/i.test(d))).toBe(false);
     const manifest = JSON.parse(readFileSync('app.json', 'utf8')).expo.ios.privacyManifests;
-    expect(manifest.NSPrivacyCollectedDataTypes).toEqual([]);
+    expect(manifest.NSPrivacyCollectedDataTypes).toEqual([{
+      NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeEmailAddress',
+      NSPrivacyCollectedDataTypeLinked: true,
+      NSPrivacyCollectedDataTypeTracking: false,
+      NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeDeveloperAdvertising'],
+    }]);
     expect(manifest.NSPrivacyTracking).toBe(false);
   });
   it('round-trips through local storage', async () => {
