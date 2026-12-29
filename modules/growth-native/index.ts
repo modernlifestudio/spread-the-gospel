@@ -11,6 +11,9 @@ export interface GrowthNativeModule {
   requestNotificationPermission(): Promise<boolean>;
   scheduleReminder(weekday: number, hour: number, minute: number, title: string, body: string, route: string): Promise<boolean>;
   cancelReminders(): Promise<boolean>;
+  /** 1.1.0 daily reminder. Optional so older native builds keep working. */
+  scheduleDailyReminder?(hour: number, minute: number, title: string, body: string, route: string): Promise<boolean>;
+  cancelDailyReminder?(): Promise<boolean>;
   /** In-app App Store product sheet (SKStoreProductViewController). False if it could not be shown. */
   openStoreProduct(appId: string): Promise<boolean>;
   openSystemSettings(): Promise<boolean>;

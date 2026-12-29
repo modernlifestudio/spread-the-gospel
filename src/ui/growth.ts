@@ -286,6 +286,9 @@ const CATALOGUE: (CrossLink & { hidden?: boolean })[] = [
   { id: 'prayer_life', title: 'Catholic Prayer Life', subtitle: 'Daily prayer, saints and Scripture', kind: 'app', appId: '6820480958', url: 'https://apps.apple.com/app/id6820480958' },
   { id: 'pontifex', title: 'Pontifex: The Papal Dynasty', subtitle: 'Guide the Church, one month at a time', kind: 'app', appId: '6846537971', url: 'https://apps.apple.com/app/id6846537971' },
   { id: 'catholic_family', title: 'Catholic Family', subtitle: 'Faith and routines for family life', kind: 'app', appId: '6827214727', url: 'https://apps.apple.com/app/id6827214727', hidden: true },
+  { id: 'prayer_life_web', title: 'Catholic Prayer Life on the web', subtitle: 'Daily prayer, saints and Scripture at modernlife.studio', kind: 'web', url: 'https://modernlife.studio/catholic-prayer-life/?from=spreadthegospel' },
+  { id: 'pontifex_web', title: 'Pontifex on the web', subtitle: 'The papal strategy game at modernlife.studio', kind: 'web', url: 'https://modernlife.studio/apps/pontifex/?from=spreadthegospel' },
+  { id: 'stg_web', title: 'Spread the Gospel on the web', subtitle: 'News, guides and updates for this game', kind: 'web', url: 'https://modernlife.studio/apps/spread-the-gospel/?from=spreadthegospel' },
   { id: 'catholic_books', title: 'Catholic books', subtitle: 'Prayer books and journals from Modern Life Studio', kind: 'web', url: 'https://modernlife.studio/catholic-prayers-book/?from=spreadthegospel' },
   { id: 'modern_life', title: 'Modern Life Studio', subtitle: 'More from Modern Life Studio', kind: 'web', url: 'https://modernlife.studio/?from=spreadthegospel' },
 ];
@@ -298,7 +301,8 @@ export function crossLinks(showCatholicFamily: boolean = SHOW_CATHOLIC_FAMILY): 
 
 export type DeepLinkRoute =
   | { route: 'play' }
-  | { route: 'setup'; scenario?: 'campaign' | 'modern' | 'renewal' }
+  | { route: 'setup'; scenario?: 'campaign' | 'modern' | 'renewal' | 'apostles' | 'americas' | 'asia' }
+  | { route: 'packs' }
   | { route: 'start'; origin: string }
   | { route: 'map' }
   | { route: 'regions' }
@@ -309,7 +313,7 @@ export type DeepLinkRoute =
   | { route: 'home' };
 
 export const DEEP_LINK_SCHEME = 'spreadthegospel';
-export const STG_SCENARIOS = ['campaign', 'modern', 'renewal'] as const;
+export const STG_SCENARIOS = ['campaign', 'modern', 'renewal', 'apostles', 'americas', 'asia'] as const;
 export const STG_ORIGINS = ['jerusalem', 'rome', 'antioch', 'alexandria', 'ireland', 'manila', 'mexico', 'kampala', 'lima'] as const;
 export const STG_REGIONS = ['westernEurope', 'britishIsles', 'northernEurope', 'easternEurope', 'northAmerica', 'centralAmerica', 'southAmerica', 'subSaharanAfrica', 'mena', 'southAsia', 'eastAsia', 'southeastAsia', 'oceania', 'northAsia'] as const;
 export const STG_TREES = ['outreach', 'mercy', 'steadfast', 'paths'] as const;
@@ -344,6 +348,7 @@ export function parseDeepLink(url: string | null | undefined): DeepLinkRoute {
     case 'gifts': { const t = lower(STG_TREES, arg); return { route: 'gifts', tree: t ?? 'outreach' }; }
     case 'chronicle': return { route: 'chronicle' };
     case 'unlock': return { route: 'unlock' };
+    case 'packs': return seg.length === 1 ? { route: 'packs' } : { route: 'home' };
     default: return { route: 'home' };
   }
 }

@@ -131,7 +131,7 @@ describe('notification pre-prompt timing and cooldowns', () => {
     expect(GR.settingsEnableAction('denied')).toBe('open_settings');
     const app = readFileSync('App.tsx', 'utf8');
     const calls = app.split('\n').filter((l) => l.includes('askNotificationPermission()'));
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(3); expect(app).toContain('testID="daily-reminder-yes"');
     expect(app).toContain('testID="toggle-reminders"');
     expect(app).toContain('testID="reminder-card"');
   });
@@ -183,7 +183,7 @@ describe('deep links', () => {
 describe('cross-links and brand separation', () => {
   it('links to the Catholic apps and Modern Life Studio, with Catholic Family hidden', () => {
     const ids = GR.crossLinks().map((x) => x.id);
-    expect(ids).toEqual(['prayer_life', 'pontifex', 'catholic_books', 'modern_life']);
+    expect(ids).toEqual(['prayer_life', 'pontifex', 'prayer_life_web', 'pontifex_web', 'stg_web', 'catholic_books', 'modern_life']);
     expect(GR.SHOW_CATHOLIC_FAMILY).toBe(false);
     expect(GR.crossLinks(true).map((x) => x.id)).toContain('catholic_family');
   });

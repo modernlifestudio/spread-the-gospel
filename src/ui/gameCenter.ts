@@ -2,10 +2,13 @@ import { Platform } from 'react-native';
 import { REGIONS } from '../content/data';
 import { litCount, reachedCount, type GameState } from '../engine/game';
 import type { GameCenterDashboardState, GameCenterNative } from '../../modules/game-center';
+import type { RetentionState } from '../engine/retention';
 
 export const GAME_CENTER_LEADERBOARD_ID = 'stg_fewest_turns';
 export const GAME_CENTER_CHALLENGE_ID = 'stg_swift_campaign_challenge';
 export const SWIFT_WITNESS_MAX_DAYS = 1800;
+/** 1.1.0: best daily-goal streak (days), highest is best. */
+export const GAME_CENTER_STREAK_LEADERBOARD_ID = 'stg_daily_streak';
 
 export interface GameCenterAchievementDef {
   id: string;
@@ -60,6 +63,24 @@ export const GAME_CENTER_ACHIEVEMENTS: GameCenterAchievementDef[] = [
   },
 ];
 
+/** 1.1.0 Game Center achievements for mission packs and daily goals (250 points). Earned from saved retention progress. */
+export const GAME_CENTER_RETENTION_ACHIEVEMENTS: { id: string; title: string; points: number; done: (r: RetentionState) => boolean }[] = [
+  { id: 'stg_apostles_journey', title: 'Roads of the Apostles', points: 50, done: (r) => r.packWins.includes('apostles') },
+  { id: 'stg_americas_mission', title: 'Across the Ocean', points: 50, done: (r) => r.packWins.includes('americas') },
+  { id: 'stg_asia_mission', title: 'Eastward Ho', points: 50, done: (r) => r.packWins.includes('asia') },
+  { id: 'stg_daily_goal', title: 'Daily Devotion', points: 25, done: (r) => r.goalsDone >= 1 },
+  { id: 'stg_week_of_light', title: 'Seven Days of Light', points: 75, done: (r) => r.bestStreak >= 7 },
+];
+
+/** Records retention achievements and the best streak; reported with the next flush (never asks for sign-in by itself). */
+export async function syncGameCenterRetention(r: RetentionState): Promise<void> {
+  for (const a of GAME_CENTER_RETENTION_ACHIEVEMENTS) if (a.done(r) && 100 > (pendingProgress.get(a.id) ?? 0)) pendingProgress.set(a.id, 100);
+  if (r.bestStreak > pendingBestStreak) pendingBestStreak = r.bestStreak;
+  await ensureLoaded();
+  await persistPending();
+  await flushGameCenter();
+}
+
 let cachedNative: GameCenterNative | null | undefined;
 function getNative(): GameCenterNative | null {
   if (Platform.OS !== 'ios') return null;
@@ -76,6 +97,8 @@ function getNative(): GameCenterNative | null {
 
 const reportedProgress = new Map<string, number>();
 let bestSubmittedDays = Number.POSITIVE_INFINITY;
+let pendingBestStreak = 0;
+let bestSubmittedStreak = 0;
 
 export function evaluateGameCenterAchievements(s: GameState): { id: string; percent: number }[] {
   return GAME_CENTER_ACHIEVEMENTS
@@ -152,7 +175,8 @@ export async function configureGameCenterStore(store: GameCenterStore): Promise<
     try {
       const raw = await store.getItem(GAME_CENTER_PENDING_KEY);
       if (!raw) return;
-      const saved = JSON.parse(raw) as { progress?: Record<string, number>; score?: number };
+      const saved = JSON.parse(raw) as { progress?: Record<string, number>; score?: number; streak?: number };
+      if (typeof saved.streak === 'number' && Number.isFinite(saved.streak) && saved.streak > pendingBestStreak) pendingBestStreak = saved.streak;
       for (const [id, v] of Object.entries(saved.progress ?? {})) {
         if (typeof v === 'number' && Number.isFinite(v) && v > 0 && v > (pendingProgress.get(id) ?? 0)) pendingProgress.set(id, Math.min(100, v));
       }
@@ -169,7 +193,7 @@ async function ensureLoaded(): Promise<void> { if (loading) await loading; }
 async function persistPending(): Promise<void> {
   if (!pendingStore) return;
   const store = pendingStore;
-  const snapshot = JSON.stringify({ progress: Object.fromEntries(pendingProgress), score: Number.isFinite(pendingBestDays) ? pendingBestDays : 0 });
+  const snapshot = JSON.stringify({ progress: Object.fromEntries(pendingProgress), score: Number.isFinite(pendingBestDays) ? pendingBestDays : 0, streak: pendingBestStreak });
   if (snapshot !== savedSnapshot && (snapshot !== JSON.stringify({ progress: {}, score: 0 }) || savedSnapshot !== '')) {
     savedSnapshot = snapshot;
     writes = writes.then(() => store.setItem(GAME_CENTER_PENDING_KEY, snapshot)).catch(() => { savedSnapshot = ''; });
@@ -294,6 +318,15 @@ async function flushGameCenter(): Promise<void> {
     }
   }
   await flushScore(n);
+  if (pendingBestStreak > bestSubmittedStreak) {
+    const previous = bestSubmittedStreak;
+    const streak = pendingBestStreak;
+    bestSubmittedStreak = streak;
+    const failed = () => { if (bestSubmittedStreak === streak) bestSubmittedStreak = previous; };
+    try {
+      n.submitScore(GAME_CENTER_STREAK_LEADERBOARD_ID, streak).then((ok) => { if (ok === false) failed(); }, failed);
+    } catch { failed(); }
+  }
 }
 
 async function flushScore(n: GameCenterNative): Promise<void> {

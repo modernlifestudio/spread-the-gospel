@@ -32,6 +32,16 @@ export async function scheduleWeeklyReminder(title: string, body: string, route:
   try { return await n.scheduleReminder(1, 18, 0, title, body, route); } catch { return false; }
 }
 
+/** Daily reminder at the chosen hour (1.1.0). Local only; tapping it opens the given route. */
+export async function scheduleDailyReminder(hour: number, minute: number, title: string, body: string, route: string): Promise<boolean> {
+  const n = native(); if (!n || !n.scheduleDailyReminder) return false;
+  try { return await n.scheduleDailyReminder(hour, minute, title, body, route); } catch { return false; }
+}
+export async function cancelDailyReminder(): Promise<void> {
+  const n = native(); if (!n || !n.cancelDailyReminder) return;
+  try { await n.cancelDailyReminder(); } catch { /* ignore */ }
+}
+
 export async function cancelReminders(): Promise<void> {
   const n = native(); if (!n) return;
   try { await n.cancelReminders(); } catch { /* ignore */ }

@@ -8,6 +8,7 @@ import UserNotifications
 /// Local-only reminders (no push entitlement, no server), the system rating prompt and the in-app product sheet.
 public class GrowthNativeModule: Module {
   static let reminderId = "growth-reminder"
+  static let dailyReminderId = "spreadthegospel.daily.reminder"
   static var pendingRoute: String?
   static let taps = GrowthNotificationDelegate()
 
@@ -62,6 +63,28 @@ public class GrowthNativeModule: Module {
       parts.minute = minute
       let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: true)
       center.add(UNNotificationRequest(identifier: GrowthNativeModule.reminderId, content: content, trigger: trigger), withCompletionHandler: nil)
+      return true
+    }
+
+    // 1.1.0: a daily reminder at the chosen hour, with its own identifier so the weekly reminder is untouched.
+    AsyncFunction("scheduleDailyReminder") { (hour: Int, minute: Int, title: String, body: String, route: String) -> Bool in
+      let center = UNUserNotificationCenter.current()
+      center.removePendingNotificationRequests(withIdentifiers: [GrowthNativeModule.dailyReminderId])
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = body
+      content.sound = UNNotificationSound.default
+      content.userInfo = ["route": route]
+      var parts = DateComponents()
+      parts.hour = hour
+      parts.minute = minute
+      let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: true)
+      center.add(UNNotificationRequest(identifier: GrowthNativeModule.dailyReminderId, content: content, trigger: trigger), withCompletionHandler: nil)
+      return true
+    }
+
+    AsyncFunction("cancelDailyReminder") { () -> Bool in
+      UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [GrowthNativeModule.dailyReminderId])
       return true
     }
 
