@@ -124,11 +124,17 @@ export const ORIGINS: OriginDef[] = [
 ];
 export const ORIGIN_BY_ID = Object.fromEntries(ORIGINS.map((o) => [o.id, o])) as Record<string, OriginDef>;
 
-export type ScenarioId = 'campaign' | 'modern' | 'renewal';
+export type ScenarioId = 'campaign' | 'modern' | 'renewal' | 'apostles' | 'americas' | 'asia';
+/** Mission pack scenarios added in 1.1.0. Each is opened by its own £0.99 / $0.99 mission pack. */
+export const PACK_SCENARIOS: ScenarioId[] = ['apostles', 'americas', 'asia'];
 export interface ScenarioDef { id: ScenarioId; name: string; line: string; startYear: number; unlock: string; ancientOnly?: boolean; calendar: boolean; timeline?: [number, number][]; oceanicFree?: boolean; parDays: number; growthMult?: number; eraGrowth?: number[]; eraDrift?: number[]; driftStart: number; driftMult: number; persMult: number; startFaith?: Partial<Record<RegionId, number>>; }
 export const SCENARIOS: ScenarioDef[] = [
   { id: 'campaign', name: 'The Great Commission', line: 'AD 33 to the future: five eras, from Roman roads to satellite meshes.', startYear: 33, unlock: 'Open from the start', ancientOnly: true, calendar: false, timeline: [[0, 33], [550, 500], [1150, 1900], [1650, 1990], [2100, 2030], [5000, 2130]], parDays: 2550, eraGrowth: [0.93, 0.47, 0.158, 0.158, 0.223], eraDrift: [0.0195, 0.0234, 0.0300, 0.0410, 0.0501], driftStart: 0, driftMult: 1, persMult: 1 },
   { id: 'modern', name: 'Quick Modern Run', line: 'Start in 2027 with the web, flights and phones. A faster mission.', startYear: 2027, unlock: 'Open from the start', calendar: true, oceanicFree: true, parDays: 1200, growthMult: 1.6, driftStart: 0, driftMult: 0.45, persMult: 1 },
+  // Mission packs (1.1.0). Calendar runs in the historic era, paced like the bonus modes so a mission lasts a few in-game decades.
+  { id: 'apostles', name: "The Apostles' Journeys", line: 'From AD 46, follow the roads and sea lanes of the first missionaries, from Antioch to Rome and beyond.', startYear: 46, unlock: "Mission pack: The Apostles' Journeys", ancientOnly: true, calendar: true, parDays: 1500, growthMult: 2.7, driftStart: 0, driftMult: 0.45, persMult: 1 },
+  { id: 'americas', name: 'Missions to the Americas', line: 'From 1524, friars, catechists and lay helpers carry the Gospel across the Americas, learning local languages and defending the dignity of every people.', startYear: 1524, unlock: 'Mission pack: Missions to the Americas', calendar: true, oceanicFree: true, parDays: 1500, growthMult: 3, driftStart: 0, driftMult: 0.45, persMult: 0.9 },
+  { id: 'asia', name: 'Missions to Asia', line: 'From 1542, follow Francis Xavier, Matteo Ricci and the first Asian Christians, sharing the faith with patience and respect for each culture.', startYear: 1542, unlock: 'Mission pack: Missions to Asia', calendar: true, oceanicFree: true, parDays: 1500, growthMult: 3, driftStart: 0, driftMult: 0.45, persMult: 1 },
   { id: 'renewal', name: 'Age of Renewal', line: 'Faith is everywhere but fading fast in 2040. Rekindle the world.', startYear: 2040, unlock: 'Full Mission Unlock', calendar: true, oceanicFree: true, parDays: 900, growthMult: 1.6, driftStart: 12, driftMult: 0.45, persMult: 0.8, startFaith: { westernEurope: 0.18, britishIsles: 0.1, northernEurope: 0.06, easternEurope: 0.2, northAmerica: 0.2, centralAmerica: 0.3, southAmerica: 0.32, subSaharanAfrica: 0.25, oceania: 0.12, southeastAsia: 0.15 } },
 ];
 export const SCENARIO_BY_ID = Object.fromEntries(SCENARIOS.map((s) => [s.id, s])) as Record<ScenarioId, ScenarioDef>;

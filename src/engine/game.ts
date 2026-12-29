@@ -333,12 +333,14 @@ function clearDot(s: GameState, id: RegionId, first: number): number { if (spark
   return first;
 }
 const eraId = (s: GameState) => ERAS[s.era].id;
+/** Mission pack events (1.1.0) only appear in their own pack scenario; every other event appears everywhere, as before. */
+const inScenario = (s: GameState, e: EventDef) => !e.scenario || e.scenario === s.scenario;
 function dueHistoric(s: GameState): EventDef | undefined {
   const y = yearOf(s); const sy = scen(s).startYear;
-  return EVENTS.find((e) => e.year !== undefined && e.year <= y && e.year >= sy && eraIndexForYear(e.year) === s.era && !s.seenEvents.includes(e.id));
+  return EVENTS.find((e) => e.year !== undefined && e.year <= y && e.year >= sy && eraIndexForYear(e.year) === s.era && inScenario(s, e) && !s.seenEvents.includes(e.id));
 }
 function pickEvent(s: GameState): EventDef | undefined {
-  const pool = EVENTS.filter((e) => e.year === undefined && !e.region && !e.push && e.eras.includes(eraId(s)) && (e.target !== 'persecuted' || REGIONS.some((r) => s.regions[r.id].persecution > 0)));
+  const pool = EVENTS.filter((e) => e.year === undefined && !e.region && !e.push && inScenario(s, e) && e.eras.includes(eraId(s)) && (e.target !== 'persecuted' || REGIONS.some((r) => s.regions[r.id].persecution > 0)));
   const fresh = pool.filter((e) => !s.seenEvents.includes(e.id)); if (!fresh.length) return undefined;
   return fresh[Math.floor(rand(s) * fresh.length)];
 }
