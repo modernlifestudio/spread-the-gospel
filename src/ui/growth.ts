@@ -29,11 +29,14 @@ export type AnalyticsEventName =
   | 'cross_link_tap'
   | 'companion_invite'
   | 'companion_rest'
-  | 'companion_travel';
+  | 'companion_travel'
+  | 'council_convene'
+  | 'council_answer'
+  | 'council_conclude';
 
 export const ANALYTICS_EVENTS: AnalyticsEventName[] = [
   'first_open', 'onboarding_complete', 'paywall_view', 'purchase', 'share_tap', 'review_prompt_shown',
-  'notification_prompt_shown', 'notification_permission_result', 'deep_link_open', 'cross_link_tap', 'companion_invite', 'companion_rest', 'companion_travel',
+  'notification_prompt_shown', 'notification_permission_result', 'deep_link_open', 'cross_link_tap', 'companion_invite', 'companion_rest', 'companion_travel', 'council_convene', 'council_answer', 'council_conclude',
 ];
 
 export const ANALYTICS_CAP = 500;
@@ -313,6 +316,7 @@ export type DeepLinkRoute =
   | { route: 'gifts'; tree: 'outreach' | 'mercy' | 'steadfast' | 'paths' }
   | { route: 'chronicle' }
   | { route: 'companions' }
+  | { route: 'councils' }
   | { route: 'unlock' }
   | { route: 'home' };
 
@@ -352,6 +356,7 @@ export function parseDeepLink(url: string | null | undefined): DeepLinkRoute {
     case 'gifts': { const t = lower(STG_TREES, arg); return { route: 'gifts', tree: t ?? 'outreach' }; }
     case 'chronicle': return { route: 'chronicle' };
     case 'companions': return seg.length === 1 ? { route: 'companions' } : { route: 'home' };
+    case 'councils': return seg.length === 1 ? { route: 'councils' } : { route: 'home' };
     case 'unlock': return { route: 'unlock' };
     case 'packs': return seg.length === 1 ? { route: 'packs' } : { route: 'home' };
     default: return { route: 'home' };

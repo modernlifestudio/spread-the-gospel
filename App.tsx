@@ -15,6 +15,8 @@ import { WORKS, DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, 
 import { PACK_PRICE_FALLBACK, campaignLocked, canStart, packForScenario, type PackId } from './src/engine/entitlements';
 import * as RT from './src/engine/retention';
 import * as CP from './src/engine/companions';
+import * as CN from './src/engine/councils';
+import { COUNCIL_BY_ID, type CouncilId } from './src/content/councils';
 import { COMPANIONS, COMPANION_BY_ID, type CompanionDef, type CompanionId } from './src/content/companions';
 import { EVENTS } from './src/content/events';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -29,8 +31,8 @@ const REMINDER_BODY = 'Your mission is waiting. Continue carrying the light to e
 /** App Store page added to shared results so a share leads straight to the App Store. */
 const APP_STORE_LINK = 'https://apps.apple.com/app/id6846736972';
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
-type Sheet = null | { k: 'packs' } | { k: 'journey' } | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock'; back?: 'companions' } | { k: 'companions' };
-const BUILD_LABEL = '1.2.0 (17)';
+type Sheet = null | { k: 'packs' } | { k: 'journey' } | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock'; back?: 'companions' | 'councils' } | { k: 'companions' } | { k: 'councils' };
+const BUILD_LABEL = '1.3.0 (18)';
 const DAILY_TITLE = "Today's mission awaits";
 const DAILY_BODY = 'Your daily goal in Spread the Gospel is ready. A few minutes can carry the light a little further.';
 const PACK_INFO: Record<PackId, { years: string; preview: string }> = {
@@ -129,7 +131,7 @@ function Root() {
     await turnOnDailyReminder();
   };
   const restoreUnlock = async () => { const r = await restorePurchases(); setFull(r.entitlements.fullUnlock); setPacks(r.entitlements.packs ?? []); if (r.ok) redraw(); return r.message; };
-  useEffect(() => { (async () => { const [m, r, gs] = await Promise.all([loadMeta(), loadRun(), GR.loadGrowth(growthStore)]); setMeta(m); setSaved(r); savedRef.current = r; setReady(true);
+  useEffect(() => { (async () => { const [m, r, gs] = await Promise.all([loadMeta(), loadRun(), GR.loadGrowth(growthStore)]); if (r) CN.repairCouncils(r); setMeta(m); setSaved(r); savedRef.current = r; setReady(true);
     // Preserve earlier progress without asking for Game Center sign-in at launch.
     (async () => {
       await configureGameCenterStore(growthStore);
@@ -209,6 +211,17 @@ function Root() {
     if (fn(s)) { trackGrowth(event, { route: id.toLowerCase() }); buzz(event === 'companion_invite' ? 'success' : 'light'); if (event === 'companion_invite') play('bless'); saveRun(s); redraw(); }
   };
   const companionTravel = (id: RegionId) => companionAction('companion_travel', id, (s) => E.travelWithCompanions(s, id, fullRef.current));
+  const councilAction = (event: 'council_convene' | 'council_answer', id: string, fn: (s: E.GameState) => boolean) => {
+    const s = gRef.current; if (!s) return;
+    CN.repairCouncils(s);
+    if (fn(s)) { trackGrowth(event, { route: id.toLowerCase() }); buzz('light'); saveRun(s); redraw(); }
+  };
+  const concludeCouncil = () => {
+    const s = gRef.current; if (!s) return;
+    const id = CN.activeCouncil(s)?.id ?? '';
+    const o = CN.concludeCouncil(s, fullRef.current);
+    if (o) { trackGrowth('council_conclude', { route: id, result: o.faithful === o.total ? 'faithful' : 'departed' }); goalProgress('decisions'); buzz('success'); play('bless'); saveRun(s); redraw(); }
+  };
   const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s) syncCompanions(s); if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
   const setStance = (x: E.Stance) => { const s = gRef.current; if (s && E.setStance(s, x)) { buzz('light'); saveRun(s); redraw(); } };
   const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { goalProgress('decisions'); buzz('light'); saveRun(s); redraw(); } };
@@ -234,6 +247,7 @@ function Root() {
       case 'gifts': openRun({ k: 'tree', tree: r.tree }); break;
       case 'chronicle': openRun({ k: 'chronicle' }); break;
       case 'companions': openRun({ k: 'companions' }); break;
+      case 'councils': openRun({ k: 'councils' }); break;
       case 'unlock': setSheet({ k: 'unlock' }); break;
       case 'packs': setSheet({ k: 'packs' }); setScreen('title'); break;
       default: break; // unknown links keep the normal start screen
@@ -359,7 +373,7 @@ function Root() {
   if (g) CP.syncCompanionAccess(g, full);
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
   const promptCards = <>{showOffer ? <ReminderCard onTurnOn={turnOnReminders} onNotNow={notNowReminders} /> : null}{moreApps ? <MoreAppsSheet onOpen={openCrossLink} onClose={() => setMoreApps(false)} /> : null}</>;
-  const overlay = sheet?.k === 'packs' ? <PackStore packs={packs} prices={packPrices} onBuy={buyPack} onPlay={playPack} onRestore={restoreUnlock} onClose={() => setSheet(null)} /> : sheet?.k === 'journey' ? <JourneySheet ret={ret} dailyReminder={ret.dailyReminder} onToggleDaily={toggleDailyReminder} onClose={() => setSheet(null)} /> : sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(sheet.k === 'unlock' && sheet.back && gRef.current && screen === 'game' ? { k: 'companions' } : null)} onLegal={openLegal} /> : sheet?.k === 'email' ? <SheetView title="Email updates" onClose={() => setSheet({ k: 'settings' })}><Card>{emailForm('settings')}</Card></SheetView> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
+  const overlay = sheet?.k === 'packs' ? <PackStore packs={packs} prices={packPrices} onBuy={buyPack} onPlay={playPack} onRestore={restoreUnlock} onClose={() => setSheet(null)} /> : sheet?.k === 'journey' ? <JourneySheet ret={ret} dailyReminder={ret.dailyReminder} onToggleDaily={toggleDailyReminder} onClose={() => setSheet(null)} /> : sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(sheet.k === 'unlock' && sheet.back && gRef.current && screen === 'game' ? { k: sheet.back } : null)} onLegal={openLegal} /> : sheet?.k === 'email' ? <SheetView title="Email updates" onClose={() => setSheet({ k: 'settings' })}><Card>{emailForm('settings')}</Card></SheetView> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
     {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={() => share('settings')} onRate={rate} reminders={!!growth?.notif.enabled} onToggleReminders={toggleReminders} reminderNote={reminderNote} onMoreApps={() => setMoreApps(true)} onContact={contact} onGameCenter={() => { openAchievements('default').catch(() => undefined); }} onEmailUpdates={() => { ensureEmail().then(() => { updateEmail((e) => EU.recordEmailEvent(e, 'email_signup_settings_opened', Date.now(), { placement: 'settings' })); setSheet({ k: 'email' }); }).catch(() => undefined); }} /> : <Legal doc={sheet.doc} />}
   </SheetView> : null;
 
@@ -379,6 +393,7 @@ function Root() {
       </View>
        <View testID="era-banner" style={st.eraBar}><Text style={{ color: C.blue, fontWeight: '800', fontSize: 13, flexShrink: 1 }}>{E.eraBanner(g)}</Text><View style={{ flexDirection: 'row', gap: 4, marginLeft: 8 }}>{ERAS.map((e, i) => <View key={e.id} style={{ width: 22, height: 6, borderRadius: 3, backgroundColor: i < g.era ? C.gold : i === g.era ? C.amber : '#D9D2C2' }} />)}</View></View>
       <Pressable testID="ticker" onPress={() => setSheet({ k: 'chronicle' })} style={st.ticker}><Text style={{ color: C.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1.5 }}>WORLD CHRONICLE</Text><Text numberOfLines={2} style={{ color: C.ink, fontSize: 13, lineHeight: 17, height: 34, marginTop: 2, fontFamily: SERIF }}>{g.ticker[0]?.text ?? ''}</Text></Pressable>
+      {g.status === 'playing' && CN.councilsReady(g).length ? (() => { const ready = CN.councilsReady(g); const active = CN.activeCouncil(g); const c = active ?? ready[0]; return <Pressable testID="council-banner" accessibilityRole="button" onPress={() => setSheet({ k: 'councils' })} style={st.councilBanner}><Text numberOfLines={1} style={{ color: C.blue, fontWeight: '800', fontSize: 13, flexShrink: 1 }}>{(active ? 'Council in session: ' : ready.length > 1 ? ready.length + ' councils ready: ' : 'Council ready: ') + c.name}</Text><Text style={{ color: C.gold, fontWeight: '800', fontSize: 13 }}>{full ? (active ? 'Continue ›' : 'Convene ›') : 'Full Unlock ›'}</Text></Pressable>; })() : null}
       <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setMapH(Math.round(e.nativeEvent.layout.height))}>{mapH > 0 ? <MapScroller g={g} onRegion={(id) => setSheet({ k: 'region', id })} onSpark={spark} /> : null}</View>
       <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
@@ -405,6 +420,7 @@ function Root() {
     {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} head={<TreeTabs tree={sheet.tree} setTree={(t) => setSheet({ k: 'tree', tree: t })} />} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} onWork={buyWork} /></SheetView> : null}
     {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} onTravel={companionTravel} onCompanions={() => setSheet({ k: 'companions' })} /></SheetView> : null}
     {sheet?.k === 'companions' && g.status === 'playing' ? <SheetView title="Companions" sub={CP.activeCompanions(g).length + ' of ' + CP.companionCapacity(full) + ' travelling · ✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Companions g={g} full={full} onInvite={(id) => companionAction('companion_invite', id, (s) => CP.recruitCompanion(s, id, fullRef.current))} onRest={(id) => companionAction('companion_rest', id, (s) => CP.restCompanion(s, id))} onTravel={companionTravel} onUnlock={() => setSheet({ k: 'unlock', back: 'companions' })} /></SheetView> : null}
+    {sheet?.k === 'councils' && g.status === 'playing' ? <SheetView title="Church Councils" sub={'✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Councils g={g} full={full} onConvene={(id) => councilAction('council_convene', id, (s) => CN.conveneCouncil(s, id, fullRef.current))} onAnswer={(i) => councilAction('council_answer', CN.activeCouncil(g)?.id ?? '', (s) => CN.answerCouncil(s, i, fullRef.current))} onConclude={() => concludeCouncil()} onUnlock={() => setSheet({ k: 'unlock', back: 'councils' })} /></SheetView> : null}
     {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{<><Btn kind="quiet" small testID="share-map" label="Share your world map" onPress={() => share('map')} />{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1, paddingRight: 8 }}><T b>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].war > 0 ? <T s={11} b c={C.danger}>HOLY WAR</T> : g.regions[r.id].closed > 0 ? <T s={11} b c={C.danger}>BORDERS CLOSED</T> : g.regions[r.id].schism > 0 ? <T s={11} b c={C.danger}>SCHISM</T> : g.regions[r.id].rival > 0 ? <T s={11} b c={C.danger}>RIVAL MOVEMENT</T> : g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</>}</SheetView> : null}
     {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
     {campaignLocked(g, full) && g.status === 'playing' && !sheet ? <Paywall era price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onLegal={openLegal} onClose={() => { saveRun(g); setSaved(g); setScreen('title'); }} /> : g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
@@ -493,6 +509,63 @@ function RegionInspector(p: { g: E.GameState; id: RegionId; onMission: (k: Missi
       {[['Secularism', level(r.secular), 'Councils, Apologetics and Synods help'], ['Wealth', level(r.wealth), r.wealth > 0.6 ? 'Manuscripts, Radio, Television and the Web work best' : 'Almsgiving, Hospitals and Relief work best'], ['Hostility', level(r.hostility), 'Dialogue and Underground Church help'], ['Openness now', recept > 0.9 ? 'Warm' : recept > 0.5 ? 'Cautious' : 'Cold', 'How quickly faith grows here today']].map(([a, b, c]) => <View key={a} style={{ marginTop: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{a}</T><T b c={C.blue}>{b}</T></View><T s={12} c={C.sub}>{c}</T></View>)}</Card>
     <Card><T s={12} b c={C.sub}>ROUTES</T><T s={13} mt={4}>{'Neighbours: ' + r.neighbours.map((n) => REGION_BY_ID[n].name).join(', ')}</T><T s={13} mt={4}>{(r.sea ? (r.newWorld ? 'Across the ocean: needs Ocean Missions by sea' : 'Sea port') : 'Landlocked') + (r.air ? ' \u00b7 Airports' : '')}</T></Card>
     <Card><T s={12} b c={C.sub}>PATRON SAINT</T><T serif s={17} mt={4}>{s.lit ? r.patron : r.patron + ' (named when illuminated)'}</T></Card>
+  </>;
+}
+function Councils(p: { g: E.GameState; full: boolean; onConvene: (id: CouncilId) => void; onAnswer: (i: number) => void; onConclude: () => void; onUnlock: () => void }) {
+  const g = p.g; const list = CN.councilsForScenario(g); const active = CN.activeCouncil(g);
+  if (active && g.councils?.active) {
+    const answers = g.councils.active.answers; const q = CN.currentQuestion(g); const total = active.questions.length;
+    return <>
+      <Card testID="council-active" style={{ marginTop: 4 }}>
+        <T s={11} b c={C.gold}>{(active.years + ' \u00b7 ' + active.place).toUpperCase()}</T>
+        <T s={22} b serif mt={2}>{active.name}</T>
+        {answers.length === 0 ? <T s={14} c={C.sub} mt={6}>{active.intro}</T> : null}
+      </Card>
+      {answers.map((a, i) => { const question = active.questions[i]; const chosen = question.positions[a]; const right = !!chosen?.orthodox; return <Card key={i} testID={'council-answered-' + i}>
+        <T s={12} b c={C.sub}>{'QUESTION ' + (i + 1) + ' OF ' + total}</T>
+        <T b mt={2}>{question.question}</T>
+        <T s={13} mt={6}>{'Your position: ' + (chosen?.label ?? '')}</T>
+        {chosen ? <T s={13} c={C.sub} mt={2}>{chosen.note}</T> : null}
+        <T s={12} b c={right ? C.green : C.danger} mt={6}>{right ? 'THIS FOLLOWS THE CHURCH\u2019S TEACHING' : 'THIS DEPARTS FROM THE CHURCH\u2019S TEACHING'}</T>
+        <T s={13} mt={2}>{question.teaching}</T>
+      </Card>; })}
+      {q >= 0 ? <Card testID="council-question">
+        <T s={12} b c={C.sub}>{'QUESTION ' + (q + 1) + ' OF ' + total}</T>
+        <T s={18} b serif mt={2}>{active.questions[q].question}</T>
+        {active.questions[q].positions.map((pos, i) => <Pressable key={i} testID={'council-position-' + i} accessibilityRole="button" disabled={!p.full} onPress={() => p.onAnswer(i)} style={[st.choice, !p.full ? { opacity: 0.45 } : null]}><T b s={16}>{pos.label}</T></Pressable>)}
+      </Card> : (() => { const o = CN.councilOutcome(active, answers); const all = o.faithful === o.total; return <Card testID="council-outcome">
+        <T s={12} b c={C.sub}>OUTCOME</T>
+        <T s={18} b serif mt={2}>{all ? 'The council proclaims the Church\u2019s teaching' : o.faithful + ' of ' + o.total + ' decisions follow the Church\u2019s teaching'}</T>
+        <T s={13} c={C.sub} mt={4}>{all ? active.outcome : 'Where the council departs from the Church\u2019s teaching, confusion divides the faithful and the mission suffers.'}</T>
+        <T s={13} b c={all ? C.green : C.blue} mt={6}>{o.lines.join(' \u00b7 ')}</T>
+        <Btn testID="council-conclude" label="Conclude the council" onPress={p.onConclude} />
+      </Card>; })()}
+    </>;
+  }
+  const concluded = list.filter((c) => CN.councilStatus(g, c.id) === 'concluded');
+  return <>
+    <Card testID="councils-intro" style={{ marginTop: 4 }}>
+      <T s={13} c={C.sub}>When a council\u2019s year comes, convene it and choose a position on each question before the bishops. Following the Church\u2019s teaching strengthens the mission; departing from it divides the faithful.</T>
+    </Card>
+    {!p.full ? <Card testID="councils-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>Church councils are included in Full Mission Unlock.</T><Btn small testID="councils-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
+    {list.length === 0 ? <Card testID="councils-none"><T b>No council gathers during this mission</T><T s={13} c={C.sub} mt={2}>The great councils of the Church were held before this mission begins. Play The Great Commission to convene them.</T></Card> : null}
+    {list.filter((c) => CN.councilStatus(g, c.id) !== 'concluded').map((c) => {
+      const stt = CN.councilStatus(g, c.id); const block = CN.conveneBlock(g, c.id, p.full);
+      return <Card key={c.id} testID={'council-' + c.id}>
+        <T s={11} b c={C.gold}>{(c.years + ' \u00b7 ' + c.place).toUpperCase()}</T>
+        <T s={19} b serif mt={2}>{c.name}</T>
+        {stt !== 'upcoming' ? <T s={13} c={C.sub} mt={4}>{c.intro}</T> : null}
+        {!p.full && stt !== 'upcoming' ? <Btn small kind="quiet" testID={'council-locked-' + c.id} label="See Full Mission Unlock" onPress={p.onUnlock} />
+          : <Btn small kind={stt === 'upcoming' ? 'quiet' : 'blue'} testID={'convene-' + c.id} disabled={!!block} label={block || 'Convene the council'} onPress={() => p.onConvene(c.id)} />}
+      </Card>;
+    })}
+    {concluded.length ? <T s={12} b c={C.sub} mt={18}>CONCLUDED</T> : null}
+    {concluded.map((c) => { const d = g.councils!.done[c.id]!; return <Card key={c.id} testID={'council-done-' + c.id}>
+      <T s={11} b c={C.gold}>{(c.years + ' \u00b7 ' + c.place).toUpperCase()}</T>
+      <T s={19} b serif mt={2}>{c.name}</T>
+      <T s={13} b c={d.faithful === c.questions.length ? C.green : C.sub} mt={4}>{d.faithful + ' of ' + c.questions.length + ' decisions followed the Church\u2019s teaching'}</T>
+      {c.questions.map((question, i) => <T key={i} s={13} c={C.sub} mt={4}>{question.teaching}</T>)}
+    </Card>; })}
   </>;
 }
 function Companions(p: { g: E.GameState; full: boolean; onInvite: (id: CompanionId) => void; onRest: (id: CompanionId) => void; onTravel: (id: RegionId) => void; onUnlock: () => void }) {
@@ -584,6 +657,7 @@ function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () 
     <Card style={{ alignItems: 'center' }}><T s={12} b c={C.sub}>SAINT PATRON RANK</T><T s={24} serif b c={C.gold} mt={4}>{E.rank(p.g)}</T><T s={13} c={C.sub}>{'Score ' + E.score(p.g) + ' / 100'}</T></Card>
     <View style={{ flexDirection: 'row', gap: 8 }}><Stat label={E.scen(p.g).calendar ? 'Years' : 'Reached'} value={E.scen(p.g).calendar ? String(Math.round((p.g.day / 365) * 10) / 10) : E.yearLabel(E.dateOf(p.g).y)} /><Stat label="Lit" value={E.litCount(p.g) + '/14'} /><Stat label="Faithful" value={pct(E.regionAvgPct(p.g))} /></View>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Stat label="Sparks" value={String(p.g.stats.sparks)} /><Stat label="Gifts" value={p.g.owned.length + '/' + GIFTS.length} /><Stat label="Peak drift" value={String(Math.round(p.g.stats.peakDrift))} /></View>
+    {p.g.councils && Object.keys(p.g.councils.done ?? {}).length ? <Card testID="end-councils"><T s={12} b c={C.sub}>COUNCILS CONCLUDED</T>{(Object.keys(p.g.councils.done) as CouncilId[]).filter((id) => COUNCIL_BY_ID[id] && p.g.councils!.done[id]).map((id) => { const d = p.g.councils!.done[id]!; return <T key={id} s={14} serif mt={4}>{COUNCIL_BY_ID[id].name + ': ' + d.faithful + ' of ' + COUNCIL_BY_ID[id].questions.length + ' decisions followed the Church\'s teaching'}</T>; })}</Card> : null}
     {CP.activeCompanions(p.g).length || p.g.companions?.remembered.length ? <Card testID="end-companions"><T s={12} b c={C.sub}>COMPANIONS ON THIS JOURNEY</T><T s={14} serif mt={4}>{Array.from(new Set([...(p.g.companions?.remembered ?? []), ...CP.activeCompanions(p.g).map((c) => c.id)])).map((id) => COMPANION_BY_ID[id].name).join(', ')}</T></Card> : null}
     {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens Eras 3 to 5 of The Great Commission (Broadcast Era to the Future Horizon), the Age of Renewal, Apostle difficulty and all missionary companions.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
@@ -650,6 +724,7 @@ const st = StyleSheet.create({
   ticker: { backgroundColor: C.white, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,32,52,0.45)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.parchment, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '88%', minHeight: '55%' },
+  councilBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginHorizontal: 12, marginTop: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: '#FBF3DF', borderWidth: 1, borderColor: C.gold },
   modal: { backgroundColor: C.parchment, margin: 16, marginBottom: 40, borderRadius: 24, padding: 20 },
   choice: { backgroundColor: C.white, borderRadius: 16, padding: 14, marginTop: 10, borderWidth: 1, borderColor: C.line, minHeight: 64 },
   edge: { position: 'absolute', bottom: 8, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 4 },

@@ -2,6 +2,7 @@
 import { BASE_MODS, WORKS, DIFFICULTIES, ERAS, ERA_IDX, EVENTS, FEASTS, GIFTS, GIFT_BY_ID, MISSIONS, ORIGIN_BY_ID, REGIONS, REGION_BY_ID, RANKS, SCENARIO_BY_ID, type Difficulty, type EraDef, type EventDef, type MissionId, type Mods, type RegionId, type ScenarioId } from '../content/data';
 import { REGION_DOTS } from '../content/mapdots';
 import { fxParts } from '../content/events';
+import type { CouncilState } from './councils';
 import { afterCompanionMission, companionDiscountCost, companionGrowth, missionCompanions, tickCompanions, travelBlock, travelParty, type CompanionState } from './companions';
 
 export interface RegionState { f: number; reached: boolean; persecution: number; lit: boolean; litDay?: number; firstLitDay?: number; mile: number; boostUntil: number; shieldUntil: number;
@@ -20,6 +21,7 @@ export interface GameState {
   /** Gifts closed off for good by choices; gifts made half price by choices. */ locked: string[]; discounts: string[];
   /** Mission stance: Quiet keeps a low profile, Bold spreads fast and draws attention. */ stance: Stance; stanceDay: number; /** Levels bought in each repeatable work. */ works?: Record<string, number>; /** Day Go to Ground is next allowed. */ lowDay?: number;
   /** Travelling missionary and companions (1.2.0). Absent in saved journeys from earlier versions until the player uses them. */ companions?: CompanionState;
+  /** Church councils convened and concluded (1.3.0). Absent in saved journeys from earlier versions until the player convenes one. */ councils?: CouncilState;
   stats: { sparks: number; graceEarned: number; events: number; peakDrift: number; feasts: number; missions: number; eraDays: number[]; decisions?: number[]; pushbacks: number; peakTension: number; closures: number; schisms: number; rivals: number };
 }
 export type Stance = 'quiet' | 'steady' | 'bold';
