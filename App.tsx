@@ -14,6 +14,8 @@ import { EmailUpdatesForm, type EmailPalette } from './modules/email-updates/Ema
 import { WORKS, DIFFICULTIES, ERAS, ERA_IDX, GIFTS, MISSIONS, ORIGINS, REGIONS, REGION_BY_ID, SCENARIOS, TREES, type Difficulty, type MissionId, type RegionId, type ScenarioId, type TreeId } from './src/content/data';
 import { PACK_PRICE_FALLBACK, campaignLocked, canStart, packForScenario, type PackId } from './src/engine/entitlements';
 import * as RT from './src/engine/retention';
+import * as CP from './src/engine/companions';
+import { COMPANIONS, COMPANION_BY_ID, type CompanionDef, type CompanionId } from './src/content/companions';
 import { EVENTS } from './src/content/events';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchPackProducts, fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, purchasePack, restorePurchases } from './src/ui/iap';
@@ -27,7 +29,7 @@ const REMINDER_BODY = 'Your mission is waiting. Continue carrying the light to e
 /** App Store page added to shared results so a share leads straight to the App Store. */
 const APP_STORE_LINK = 'https://apps.apple.com/app/id6846736972';
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
-type Sheet = null | { k: 'packs' } | { k: 'journey' } | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock' };
+type Sheet = null | { k: 'packs' } | { k: 'journey' } | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock'; back?: 'companions' } | { k: 'companions' };
 const BUILD_LABEL = '1.2.0 (17)';
 const DAILY_TITLE = "Today's mission awaits";
 const DAILY_BODY = 'Your daily goal in Spread the Gospel is ready. A few minutes can carry the light a little further.';
@@ -146,7 +148,7 @@ function Root() {
   const paused = speed === 0 || !!sheet || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || g?.status !== 'playing' || (!!g && campaignLocked(g, full));
   useEffect(() => {
     if (screen !== 'game' || paused) return;
-    const id = setInterval(() => { const s = gRef.current; if (!s) return; const before = s.status; const lit = E.litCount(s); E.tick(s);
+    const id = setInterval(() => { const s = gRef.current; if (!s) return; const before = s.status; const lit = E.litCount(s); CP.syncCompanionAccess(s, fullRef.current); E.tick(s);
       if (E.litCount(s) > lit) { play('bless'); buzz('success'); }
       if (s.day % 15 === 0 || s.pending || s.eraNotice !== null) { saveRun(s); syncGameCenter(s).catch(() => undefined); if (s.eraNotice !== null) { play('bless'); buzz('success'); } }
       if (s.status !== before) finish(s); const reachedNow = E.reachedCount(s); if (reachedNow > reachedSeen.current) goalProgress('regions', reachedNow - reachedSeen.current); reachedSeen.current = reachedNow; redraw(); }, E.TICK_MS[speed === 2 ? 2 : 1]);
@@ -199,7 +201,15 @@ function Root() {
   const buyWork = (id: string) => { const s = gRef.current; if (s && E.buyWork(s, id)) { goalProgress('gifts'); play('bless'); buzz('success'); saveRun(s); syncGameCenter(s).catch(() => undefined); redraw(); } };
   const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { goalProgress('gifts'); play('bless'); buzz('success'); saveRun(s); syncGameCenter(s).catch(() => undefined); redraw(); } };
   const onEra = () => { const s = gRef.current; if (s) { E.dismissEra(s); saveRun(s); redraw(); } };
-  const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
+  const fullRef = useRef(full); fullRef.current = full;
+  const syncCompanions = (s: E.GameState) => CP.syncCompanionAccess(s, fullRef.current);
+  const companionAction = (event: 'companion_invite' | 'companion_rest' | 'companion_travel', id: string, fn: (s: E.GameState) => boolean) => {
+    const s = gRef.current; if (!s || s.status !== 'playing' || campaignLocked(s, fullRef.current)) return;
+    syncCompanions(s);
+    if (fn(s)) { trackGrowth(event, { route: id.toLowerCase() }); buzz(event === 'companion_invite' ? 'success' : 'light'); if (event === 'companion_invite') play('bless'); saveRun(s); redraw(); }
+  };
+  const companionTravel = (id: RegionId) => companionAction('companion_travel', id, (s) => E.travelWithCompanions(s, id, fullRef.current));
+  const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s) syncCompanions(s); if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
   const setStance = (x: E.Stance) => { const s = gRef.current; if (s && E.setStance(s, x)) { buzz('light'); saveRun(s); redraw(); } };
   const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { goalProgress('decisions'); buzz('light'); saveRun(s); redraw(); } };
   const share = async (placement: 'result' | 'map' | 'settings' = 'settings') => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : placement === 'map' && s ? 'My world map in Spread the Gospel: ' + E.litCount(s) + ' of 14 regions illuminated so far. Can you illuminate every region?' : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; trackGrowth('share_tap', { placement }); try { await Share.share({ message: GR.shareMessage(msg, placement) }); } catch { flash('Sharing is not available here'); } };
@@ -223,6 +233,7 @@ function Root() {
       case 'region': openRun({ k: 'region', id: r.id as RegionId }); break;
       case 'gifts': openRun({ k: 'tree', tree: r.tree }); break;
       case 'chronicle': openRun({ k: 'chronicle' }); break;
+      case 'companions': openRun({ k: 'companions' }); break;
       case 'unlock': setSheet({ k: 'unlock' }); break;
       case 'packs': setSheet({ k: 'packs' }); setScreen('title'); break;
       default: break; // unknown links keep the normal start screen
@@ -345,9 +356,10 @@ function Root() {
     else setSheet({ k: 'settings' });
   }} /> : null;
 
+  if (g) CP.syncCompanionAccess(g, full);
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
   const promptCards = <>{showOffer ? <ReminderCard onTurnOn={turnOnReminders} onNotNow={notNowReminders} /> : null}{moreApps ? <MoreAppsSheet onOpen={openCrossLink} onClose={() => setMoreApps(false)} /> : null}</>;
-  const overlay = sheet?.k === 'packs' ? <PackStore packs={packs} prices={packPrices} onBuy={buyPack} onPlay={playPack} onRestore={restoreUnlock} onClose={() => setSheet(null)} /> : sheet?.k === 'journey' ? <JourneySheet ret={ret} dailyReminder={ret.dailyReminder} onToggleDaily={toggleDailyReminder} onClose={() => setSheet(null)} /> : sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(null)} onLegal={openLegal} /> : sheet?.k === 'email' ? <SheetView title="Email updates" onClose={() => setSheet({ k: 'settings' })}><Card>{emailForm('settings')}</Card></SheetView> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
+  const overlay = sheet?.k === 'packs' ? <PackStore packs={packs} prices={packPrices} onBuy={buyPack} onPlay={playPack} onRestore={restoreUnlock} onClose={() => setSheet(null)} /> : sheet?.k === 'journey' ? <JourneySheet ret={ret} dailyReminder={ret.dailyReminder} onToggleDaily={toggleDailyReminder} onClose={() => setSheet(null)} /> : sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(sheet.k === 'unlock' && sheet.back && gRef.current && screen === 'game' ? { k: 'companions' } : null)} onLegal={openLegal} /> : sheet?.k === 'email' ? <SheetView title="Email updates" onClose={() => setSheet({ k: 'settings' })}><Card>{emailForm('settings')}</Card></SheetView> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
     {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={() => share('settings')} onRate={rate} reminders={!!growth?.notif.enabled} onToggleReminders={toggleReminders} reminderNote={reminderNote} onMoreApps={() => setMoreApps(true)} onContact={contact} onGameCenter={() => { openAchievements('default').catch(() => undefined); }} onEmailUpdates={() => { ensureEmail().then(() => { updateEmail((e) => EU.recordEmailEvent(e, 'email_signup_settings_opened', Date.now(), { placement: 'settings' })); setSheet({ k: 'email' }); }).catch(() => undefined); }} /> : <Legal doc={sheet.doc} />}
   </SheetView> : null;
 
@@ -385,12 +397,14 @@ function Root() {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn flex small testID="open-gifts" label={affordable ? 'Gifts of Grace \u2022' : 'Gifts of Grace'} onPress={() => setSheet({ k: 'tree', tree: 'outreach' })} />
           <Btn flex small testID="open-regions" kind="blue" label="Regions" onPress={() => setSheet({ k: 'regions' })} />
+          <Btn flex small testID="open-companions" kind="quiet" label={CP.activeCompanions(g).length ? 'Companions ' + CP.activeCompanions(g).length : 'Companions'} onPress={() => setSheet({ k: 'companions' })} />
         </View>
       </View>
       {toast ? <View pointerEvents="none" style={st.toast}><Text style={{ color: C.blue, fontWeight: '800' }}>{toast}</Text></View> : null}
     </View>
     {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} head={<TreeTabs tree={sheet.tree} setTree={(t) => setSheet({ k: 'tree', tree: t })} />} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} onWork={buyWork} /></SheetView> : null}
-    {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} /></SheetView> : null}
+    {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} onTravel={companionTravel} onCompanions={() => setSheet({ k: 'companions' })} /></SheetView> : null}
+    {sheet?.k === 'companions' && g.status === 'playing' ? <SheetView title="Companions" sub={CP.activeCompanions(g).length + ' of ' + CP.companionCapacity(full) + ' travelling · ✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Companions g={g} full={full} onInvite={(id) => companionAction('companion_invite', id, (s) => CP.recruitCompanion(s, id, fullRef.current))} onRest={(id) => companionAction('companion_rest', id, (s) => CP.restCompanion(s, id))} onTravel={companionTravel} onUnlock={() => setSheet({ k: 'unlock', back: 'companions' })} /></SheetView> : null}
     {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{<><Btn kind="quiet" small testID="share-map" label="Share your world map" onPress={() => share('map')} />{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1, paddingRight: 8 }}><T b>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].war > 0 ? <T s={11} b c={C.danger}>HOLY WAR</T> : g.regions[r.id].closed > 0 ? <T s={11} b c={C.danger}>BORDERS CLOSED</T> : g.regions[r.id].schism > 0 ? <T s={11} b c={C.danger}>SCHISM</T> : g.regions[r.id].rival > 0 ? <T s={11} b c={C.danger}>RIVAL MOVEMENT</T> : g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</>}</SheetView> : null}
     {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
     {campaignLocked(g, full) && g.status === 'playing' && !sheet ? <Paywall era price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onLegal={openLegal} onClose={() => { saveRun(g); setSaved(g); setScreen('title'); }} /> : g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
@@ -454,11 +468,17 @@ function Tree(p: { g: E.GameState; tree: TreeId; sel?: string; setTree: (t: Tree
       </Card>; })}</View>; })}
   </>;
 }
-function RegionInspector(p: { g: E.GameState; id: RegionId; onMission: (k: MissionId, id: RegionId) => void }) {
+function RegionInspector(p: { g: E.GameState; id: RegionId; onMission: (k: MissionId, id: RegionId) => void; onTravel: (id: RegionId) => void; onCompanions: () => void }) {
   const r = REGION_BY_ID[p.id]; const s = p.g.regions[p.id]; const level = (v: number) => (v > 0.66 ? 'High' : v > 0.33 ? 'Medium' : 'Low'); const target = E.diff(p.g).target;
   const recept = E.receptivity(p.g, p.id);
   return <>
     <Card><T s={12} b c={C.sub}>FAITHFUL</T><T s={34} serif b c={s.reached ? C.gold : C.sub}>{s.reached ? pct(s.f) : 'Not yet reached'}</T><Bar v={s.f / target} colour={s.lit ? C.gold : C.blueSoft} h={10} /><T s={13} c={C.sub} mt={6}>{(s.lit ? 'Illuminated. ' : 'Illuminated at ' + pct(target) + '. ') + Math.round(s.f * r.pop) + ' million of ' + r.pop + ' million people.'}</T></Card>
+    {CP.activeCompanions(p.g).length ? <Card testID="region-companions">
+      {CP.partyLocation(p.g) === p.id ? <T s={13} b c={C.blue}>{'Your missionary is here with ' + CP.activeCompanions(p.g).map((c) => c.name).join(', ') + '.'}</T>
+        : <T s={13} c={C.sub}>{'Your missionary and companions are in ' + REGION_BY_ID[CP.partyLocation(p.g)].name + '.' + (!s.reached ? ' Planting a mission here brings them with you.' : '')}</T>}
+      {CP.partyLocation(p.g) !== p.id && s.reached ? (() => { const why = E.partyTravelBlock(p.g, p.id); return <><Btn small kind="blue" testID="region-travel" disabled={!!why} label="Travel here with companions" onPress={() => p.onTravel(p.id)} />{why ? <T s={11} c={C.sub} mt={4}>{why}</T> : null}</>; })() : null}
+      <Btn small kind="quiet" testID="region-open-companions" label="View companions" onPress={p.onCompanions} />
+    </Card> : null}
     <Card testID="missions"><T s={12} b c={C.sub}>REGIONAL MISSIONS</T><T s={12} c={C.sub} mt={2}>Spend Grace here to respond to this region directly.</T>
       {((s.reached ? ['vigil', 'boost', 'shield', 'peace', 'lielow'] : ['plant']).concat(s.closed > 0 ? ['open'] : [], s.rival > 0 ? ['debate'] : []) as MissionId[]).map((k) => { const ok = E.missionAvailable(p.g, k, p.id); const cost = E.missionCost(p.g, k, p.id); const can = E.canMission(p.g, k, p.id);
         const why = !ok ? (k === 'plant' ? (s.closed > 0 ? 'Borders are closed: use Open Doors first' : s.war > 0 ? 'A holy war blocks the way' : 'Reach a neighbour first' + (r.newWorld && !E.mods(p.g).oceanic ? ', or buy Ocean Missions' : '')) : k === 'peace' ? 'Opposition is calm for now' : k === 'vigil' ? (s.lit ? 'Already illuminated' : p.g.tension >= 50 ? 'Too dangerous while Opposition is 50 or more' : s.closed > 0 ? 'Borders are closed' : 'Next vigil in ' + ((s.vigilDay ?? 0) - p.g.day) + ' days') : k === 'lielow' ? (p.g.tension < 10 ? 'Opposition is already quiet' : 'Can lie low again in ' + ((p.g.lowDay ?? 0) - p.g.day) + ' days') : k === 'open' ? 'Borders are open' : k === 'boost' ? 'Boost active for ' + (s.boostUntil - p.g.day) + ' more days' : 'Shielded for ' + (s.shieldUntil - p.g.day) + ' more days') : '';
@@ -473,6 +493,53 @@ function RegionInspector(p: { g: E.GameState; id: RegionId; onMission: (k: Missi
       {[['Secularism', level(r.secular), 'Councils, Apologetics and Synods help'], ['Wealth', level(r.wealth), r.wealth > 0.6 ? 'Manuscripts, Radio, Television and the Web work best' : 'Almsgiving, Hospitals and Relief work best'], ['Hostility', level(r.hostility), 'Dialogue and Underground Church help'], ['Openness now', recept > 0.9 ? 'Warm' : recept > 0.5 ? 'Cautious' : 'Cold', 'How quickly faith grows here today']].map(([a, b, c]) => <View key={a} style={{ marginTop: 8 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b>{a}</T><T b c={C.blue}>{b}</T></View><T s={12} c={C.sub}>{c}</T></View>)}</Card>
     <Card><T s={12} b c={C.sub}>ROUTES</T><T s={13} mt={4}>{'Neighbours: ' + r.neighbours.map((n) => REGION_BY_ID[n].name).join(', ')}</T><T s={13} mt={4}>{(r.sea ? (r.newWorld ? 'Across the ocean: needs Ocean Missions by sea' : 'Sea port') : 'Landlocked') + (r.air ? ' \u00b7 Airports' : '')}</T></Card>
     <Card><T s={12} b c={C.sub}>PATRON SAINT</T><T serif s={17} mt={4}>{s.lit ? r.patron : r.patron + ' (named when illuminated)'}</T></Card>
+  </>;
+}
+function Companions(p: { g: E.GameState; full: boolean; onInvite: (id: CompanionId) => void; onRest: (id: CompanionId) => void; onTravel: (id: RegionId) => void; onUnlock: () => void }) {
+  const [choosing, setChoosing] = useState(false);
+  const g = p.g; const party = g.companions; const here = CP.partyLocation(g); const y = E.yearOf(g);
+  const active = CP.activeCompanions(g);
+  const card = (c: CompanionDef) => {
+    const travelling = !!party?.active.includes(c.id) && (c.free || p.full);
+    const block = CP.companionBlock(g, c.id, p.full);
+    const cost = CP.companionCost(g, c.id);
+    const invited = !!party?.recruited.includes(c.id);
+    return <Card key={c.id} testID={'companion-' + c.id} selected={travelling}>
+      <T s={11} b c={C.gold}>{(c.role + ' · ' + (c.historical ? 'Historical' : 'Fictional') + (c.free ? ' · Free' : '')).toUpperCase()}</T>
+      <T s={19} b serif mt={2}>{c.name}</T>
+      <T s={13} c={C.sub} mt={4}>{c.bio}</T>
+      <T s={13} b c={C.blue} mt={6}>{c.trait}</T>
+      <T s={13} c={C.sub} mt={2}>{c.effect}</T>
+      {c.historical ? <T s={11} c={C.sub} mt={4}>{'Serves from ' + E.yearLabel(c.from!) + ' to ' + E.yearLabel(c.until!) + '.'}</T> : null}
+      {travelling ? <Btn small kind="quiet" testID={'rest-' + c.id} label="Let rest" onPress={() => p.onRest(c.id)} />
+        : !c.free && !p.full ? <Btn small kind="quiet" testID={'locked-' + c.id} label="See Full Mission Unlock" onPress={p.onUnlock} />
+        : <Btn small kind="blue" testID={'invite-' + c.id} disabled={!!block} label={block || (invited ? 'Travel together again' : cost ? 'Invite · ✦ ' + cost + ' Grace' : 'Invite · Free')} onPress={() => p.onInvite(c.id)} />}
+    </Card>;
+  };
+  const available = COMPANIONS.filter((c) => !party?.active.includes(c.id) || (!c.free && !p.full)).filter((c) => CP.companionInTime(c, y));
+  const upcoming = COMPANIONS.filter((c) => c.historical && Math.floor(y) < c.from!);
+  return <>
+    <Card testID="companion-party" style={{ marginTop: 4 }}>
+      <T s={12} b c={C.sub}>YOUR MISSIONARY</T>
+      <T s={19} b serif mt={2} testID="companion-location">{REGION_BY_ID[here].name}</T>
+      <T s={13} c={C.sub} mt={4}>{active.length ? 'Travelling with ' + active.map((c) => c.name).join(', ') + '.' : 'Invite a companion to travel with your missionary.'}</T>
+      <T s={12} c={C.sub} mt={4}>Companions help with missions where your party is. Planting a new mission takes everyone there.</T>
+      {active.length ? <Btn small kind="quiet" testID="companion-choose-travel" label={choosing ? 'Hide destinations' : 'Travel to another region'} onPress={() => setChoosing(!choosing)} /> : null}
+      {choosing ? REGIONS.filter((r) => r.id !== here && g.regions[r.id].reached).map((r) => {
+        const why = E.partyTravelBlock(g, r.id);
+        return <View key={r.id} style={{ marginTop: 8 }}>
+          <Pressable testID={'companion-travel-' + r.id} accessibilityRole="button" disabled={!!why} onPress={() => { p.onTravel(r.id); setChoosing(false); }} style={{ paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: C.line, opacity: why ? 0.5 : 1 }}>
+            <T b s={14} c={C.blue}>{r.name}</T>{why ? <T s={11} c={C.sub}>{why}</T> : null}
+          </Pressable>
+        </View>;
+      }) : null}
+    </Card>
+    {active.map(card)}
+    {available.length ? <T s={12} b c={C.sub} mt={18}>INVITE A COMPANION</T> : null}
+    {available.map(card)}
+    {upcoming.length ? <Card testID="companions-upcoming"><T b>Later in history</T>{upcoming.map((c) => <T key={c.id} s={13} c={C.sub} mt={4}>{c.name + ' · ' + c.role + ' · from ' + E.yearLabel(c.from!)}</T>)}</Card> : null}
+    {party?.remembered.length ? <Card><T b>Remembered with gratitude</T>{party.remembered.map((id) => <T key={id} s={13} c={C.sub} mt={4}>{COMPANION_BY_ID[id].name}</T>)}</Card> : null}
+    {!p.full ? <Card testID="companions-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>Hanna travels with you for free. Full Mission Unlock opens every companion and lets up to three travel together.</T><Btn small testID="companions-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
   </>;
 }
 function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => void; onNew: () => void; onSettings: () => void; emailCard?: React.ReactNode; dailyCard?: React.ReactNode }) {
@@ -517,7 +584,8 @@ function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () 
     <Card style={{ alignItems: 'center' }}><T s={12} b c={C.sub}>SAINT PATRON RANK</T><T s={24} serif b c={C.gold} mt={4}>{E.rank(p.g)}</T><T s={13} c={C.sub}>{'Score ' + E.score(p.g) + ' / 100'}</T></Card>
     <View style={{ flexDirection: 'row', gap: 8 }}><Stat label={E.scen(p.g).calendar ? 'Years' : 'Reached'} value={E.scen(p.g).calendar ? String(Math.round((p.g.day / 365) * 10) / 10) : E.yearLabel(E.dateOf(p.g).y)} /><Stat label="Lit" value={E.litCount(p.g) + '/14'} /><Stat label="Faithful" value={pct(E.regionAvgPct(p.g))} /></View>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Stat label="Sparks" value={String(p.g.stats.sparks)} /><Stat label="Gifts" value={p.g.owned.length + '/' + GIFTS.length} /><Stat label="Peak drift" value={String(Math.round(p.g.stats.peakDrift))} /></View>
-    {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens Eras 3 to 5 of The Great Commission (Broadcast Era to the Future Horizon), the Age of Renewal and Apostle difficulty.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
+    {CP.activeCompanions(p.g).length || p.g.companions?.remembered.length ? <Card testID="end-companions"><T s={12} b c={C.sub}>COMPANIONS ON THIS JOURNEY</T><T s={14} serif mt={4}>{Array.from(new Set([...(p.g.companions?.remembered ?? []), ...CP.activeCompanions(p.g).map((c) => c.id)])).map((id) => COMPANION_BY_ID[id].name).join(', ')}</T></Card> : null}
+    {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens Eras 3 to 5 of The Great Commission (Broadcast Era to the Future Horizon), the Age of Renewal, Apostle difficulty and all missionary companions.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
@@ -549,7 +617,7 @@ function UnlockCard(p: { full: boolean; onUnlock: () => void; onRestore: () => P
 function Paywall(p: { era?: boolean; price: string | null; full: boolean; onBuy: () => Promise<string>; onRestore: () => Promise<string>; onClose: () => void; onLegal: (d: 'privacy' | 'terms') => void }) {
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<string>) => { setBusy(true); try { setMsg(await f()); } finally { setBusy(false); } };
-  const perks = ['Broadcast Era: radio, television and jet flights', 'Digital Era: the web, phones and livestreams', 'Future Horizon: 2030 and beyond', 'Age of Renewal mission (2040)', 'Apostle difficulty'];
+  const perks = ['Broadcast Era: radio, television and jet flights', 'Digital Era: the web, phones and livestreams', 'Future Horizon: 2030 and beyond', 'Age of Renewal mission (2040)', 'Apostle difficulty', 'Travelling missionary companions'];
   return <View style={st.scrim}><ScrollView style={{ maxHeight: '96%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}><View testID="paywall" style={[st.modal, { backgroundColor: C.blue }]}>
     <T s={12} b c={C.amber} center>{p.era ? '\u2726 AD 1900 \u00b7 ERA 3 OF 5 \u2726' : '\u2726 FULL MISSION UNLOCK \u2726'}</T>
     <T s={30} serif b c={C.white} center mt={4}>{p.era ? 'Carry It to Today' : 'Finish the Mission'}</T>
