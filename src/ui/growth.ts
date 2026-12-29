@@ -26,11 +26,14 @@ export type AnalyticsEventName =
   | 'notification_prompt_shown'
   | 'notification_permission_result'
   | 'deep_link_open'
-  | 'cross_link_tap';
+  | 'cross_link_tap'
+  | 'companion_invite'
+  | 'companion_rest'
+  | 'companion_travel';
 
 export const ANALYTICS_EVENTS: AnalyticsEventName[] = [
   'first_open', 'onboarding_complete', 'paywall_view', 'purchase', 'share_tap', 'review_prompt_shown',
-  'notification_prompt_shown', 'notification_permission_result', 'deep_link_open', 'cross_link_tap',
+  'notification_prompt_shown', 'notification_permission_result', 'deep_link_open', 'cross_link_tap', 'companion_invite', 'companion_rest', 'companion_travel',
 ];
 
 export const ANALYTICS_CAP = 500;
@@ -309,6 +312,7 @@ export type DeepLinkRoute =
   | { route: 'region'; id: string }
   | { route: 'gifts'; tree: 'outreach' | 'mercy' | 'steadfast' | 'paths' }
   | { route: 'chronicle' }
+  | { route: 'companions' }
   | { route: 'unlock' }
   | { route: 'home' };
 
@@ -347,6 +351,7 @@ export function parseDeepLink(url: string | null | undefined): DeepLinkRoute {
     case 'region': { const r = STG_REGIONS.find((x) => x.toLowerCase() === (arg ?? '').toLowerCase()); return r ? { route: 'region', id: r } : { route: 'regions' }; }
     case 'gifts': { const t = lower(STG_TREES, arg); return { route: 'gifts', tree: t ?? 'outreach' }; }
     case 'chronicle': return { route: 'chronicle' };
+    case 'companions': return seg.length === 1 ? { route: 'companions' } : { route: 'home' };
     case 'unlock': return { route: 'unlock' };
     case 'packs': return seg.length === 1 ? { route: 'packs' } : { route: 'home' };
     default: return { route: 'home' };
