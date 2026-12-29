@@ -79,7 +79,9 @@
       "android",
       "web"
     ],
-    "plugins": [],
+    "plugins": [
+      "./plugins/withFmtConsteval"
+    ],
     "extra": {
       "eas": {
         "projectId": "0236ab12-95cc-4f15-a19a-1f00ca0eaba0"
