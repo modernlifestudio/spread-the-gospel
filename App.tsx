@@ -254,7 +254,7 @@ function Root() {
 
   const paywallOpen = sheet?.k === 'unlock' || (!!g && screen === 'game' && campaignLocked(g, full) && g.status === 'playing');
   const onboardingNow = screen === 'setup' || tutorial >= 0 || (screen === 'title' && !meta.tutorialDone && !saved);
-  const busyNow = !!sheet || moreApps || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || toast !== null;
+  const busyNow = !!sheet || moreApps || dailyAsk || !!g?.pending || (g?.eraNotice ?? null) !== null || tutorial >= 0 || toast !== null;
   const notifDue = !!growth && GR.shouldOfferNotifications(growth, { now: Date.now(), onboarding: onboardingNow, busy: busyNow, purchasing: paywallOpen });
 
   // ---- Optional email updates: from the 3rd session, snoozed 30 days by "Not now", hidden after subscribing.
