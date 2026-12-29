@@ -104,7 +104,7 @@ export function councilOutcome(def: CouncilDef, answers: number[]): CouncilOutco
   const faithful = answers.filter((p, q) => def.questions[q]?.positions[p]?.orthodox).length;
   const missed = total - faithful;
   const scale = 1 + Math.floor(def.year >= 1900 ? 3 : def.year >= 500 ? 1 : 0);
-  if (missed === 0) return { faithful, total, grace: 3 * scale, drift: -5, tension: -5, faithAll: 0.008, reconciled: true, schism: false, lines: ['+' + 3 * scale + ' Grace', 'Drift −5', 'Opposition −5', 'faith +0.8% everywhere', 'schisms healed'] };
+  if (missed === 0) return { faithful, total, grace: 3 * scale, drift: -5, tension: -5, faithAll: 0.008, reconciled: true, schism: false, lines: ['+' + 3 * scale + ' Grace', 'Drift −5', 'Opposition −5', 'faith +0.8% everywhere', 'heals any schisms'] };
   if (faithful * 2 >= total) return { faithful, total, grace: scale, drift: -1, tension: 2, faithAll: 0, reconciled: false, schism: false, lines: ['+' + scale + ' Grace', 'Drift −1', 'Opposition +2'] };
   return { faithful, total, grace: 0, drift: 4, tension: 5, faithAll: -0.004, reconciled: false, schism: true, lines: ['Drift +4', 'Opposition +5', 'faith −0.4% everywhere', 'schism among the faithful'] };
 }
@@ -120,6 +120,8 @@ export function concludeCouncil(s: GameState, full: boolean): CouncilOutcome | n
   if (o.grace > 0) s.stats.graceEarned += o.grace;
   s.drift = clamp(s.drift + o.drift, 0, 100);
   s.tension = clamp(s.tension + o.tension, 0, 100);
+  s.stats.peakDrift = Math.max(s.stats.peakDrift, s.drift);
+  s.stats.peakTension = Math.max(s.stats.peakTension, s.tension);
   if (o.faithAll) for (const r of REGIONS) { const st = s.regions[r.id]; if (st.reached) st.f = clamp(st.f + o.faithAll, 0.001, 0.995); }
   if (o.reconciled) for (const r of REGIONS) { const st = s.regions[r.id]; if (st.schism > 0) { st.schism = 0; note(s, 'The divided faithful of ' + r.name + ' are reconciled.'); } }
   if (o.schism) {

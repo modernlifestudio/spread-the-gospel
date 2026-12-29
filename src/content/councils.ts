@@ -125,7 +125,7 @@ export const COUNCILS: CouncilDef[] = [
   },
   {
     id: 'chalcedon', name: 'Council of Chalcedon', year: 451, years: 'AD 451', place: 'Chalcedon', scenarios: ['campaign', 'apostles'],
-    intro: 'Eutyches teaches that after the union Christ has only one nature. Pope Leo sends his Tome to the bishops, who gather at Chalcedon.',
+    intro: 'Eutyches teaches that after the union Christ has only one nature. The bishops gather at Chalcedon, where they receive the Tome of Pope Leo on the two natures of Christ.',
     questions: [
       {
         question: 'How are the divine and human natures of Christ united?',

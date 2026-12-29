@@ -187,6 +187,9 @@ describe('Church councils 1.3.0', () => {
     expect(app).toContain("sheet?.k === 'councils'");
     expect(app).toContain("case 'councils': openRun({ k: 'councils' }); break;");
     expect(app).toContain("const BUILD_LABEL = '1.3.0 (18)';");
+    expect(app).toContain('When a council’s year comes');
+    expect(app).not.toContain('\\' + 'u2019s year');
+    expect(app).toContain('testID="chronicle-councils"');
     // The three bottom controls stay as they were in 1.2.0.
     expect(app).toContain('testID="open-companions"');
   });

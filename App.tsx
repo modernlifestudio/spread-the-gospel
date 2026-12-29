@@ -393,7 +393,7 @@ function Root() {
       </View>
        <View testID="era-banner" style={st.eraBar}><Text style={{ color: C.blue, fontWeight: '800', fontSize: 13, flexShrink: 1 }}>{E.eraBanner(g)}</Text><View style={{ flexDirection: 'row', gap: 4, marginLeft: 8 }}>{ERAS.map((e, i) => <View key={e.id} style={{ width: 22, height: 6, borderRadius: 3, backgroundColor: i < g.era ? C.gold : i === g.era ? C.amber : '#D9D2C2' }} />)}</View></View>
       <Pressable testID="ticker" onPress={() => setSheet({ k: 'chronicle' })} style={st.ticker}><Text style={{ color: C.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1.5 }}>WORLD CHRONICLE</Text><Text numberOfLines={2} style={{ color: C.ink, fontSize: 13, lineHeight: 17, height: 34, marginTop: 2, fontFamily: SERIF }}>{g.ticker[0]?.text ?? ''}</Text></Pressable>
-      {g.status === 'playing' && CN.councilsReady(g).length ? (() => { const ready = CN.councilsReady(g); const active = CN.activeCouncil(g); const c = active ?? ready[0]; return <Pressable testID="council-banner" accessibilityRole="button" onPress={() => setSheet({ k: 'councils' })} style={st.councilBanner}><Text numberOfLines={1} style={{ color: C.blue, fontWeight: '800', fontSize: 13, flexShrink: 1 }}>{(active ? 'Council in session: ' : ready.length > 1 ? ready.length + ' councils ready: ' : 'Council ready: ') + c.name}</Text><Text style={{ color: C.gold, fontWeight: '800', fontSize: 13 }}>{full ? (active ? 'Continue ›' : 'Convene ›') : 'Full Unlock ›'}</Text></Pressable>; })() : null}
+      {g.status === 'playing' && CN.councilsReady(g).length ? (() => { const ready = CN.councilsReady(g); const active = CN.activeCouncil(g); const c = active ?? ready[0]; return <Pressable testID="council-banner" accessibilityRole="button" onPress={() => setSheet({ k: 'councils' })} style={st.councilBanner}><Text numberOfLines={2} style={{ color: C.blue, fontWeight: '800', fontSize: 13, flex: 1 }}>{(active ? 'Council in session: ' : ready.length > 1 ? ready.length + ' councils ready · ' : 'Council ready: ') + c.name}</Text><Text style={{ color: '#85601B', fontWeight: '800', fontSize: 13 }}>{full ? (active ? 'Continue ›' : 'Convene ›') : 'Full Unlock ›'}</Text></Pressable>; })() : null}
       <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setMapH(Math.round(e.nativeEvent.layout.height))}>{mapH > 0 ? <MapScroller g={g} onRegion={(id) => setSheet({ k: 'region', id })} onSpark={spark} /> : null}</View>
       <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
@@ -420,9 +420,9 @@ function Root() {
     {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} head={<TreeTabs tree={sheet.tree} setTree={(t) => setSheet({ k: 'tree', tree: t })} />} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} onWork={buyWork} /></SheetView> : null}
     {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} onTravel={companionTravel} onCompanions={() => setSheet({ k: 'companions' })} /></SheetView> : null}
     {sheet?.k === 'companions' && g.status === 'playing' ? <SheetView title="Companions" sub={CP.activeCompanions(g).length + ' of ' + CP.companionCapacity(full) + ' travelling · ✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Companions g={g} full={full} onInvite={(id) => companionAction('companion_invite', id, (s) => CP.recruitCompanion(s, id, fullRef.current))} onRest={(id) => companionAction('companion_rest', id, (s) => CP.restCompanion(s, id))} onTravel={companionTravel} onUnlock={() => setSheet({ k: 'unlock', back: 'companions' })} /></SheetView> : null}
-    {sheet?.k === 'councils' && g.status === 'playing' ? <SheetView title="Church Councils" sub={'✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Councils g={g} full={full} onConvene={(id) => councilAction('council_convene', id, (s) => CN.conveneCouncil(s, id, fullRef.current))} onAnswer={(i) => councilAction('council_answer', CN.activeCouncil(g)?.id ?? '', (s) => CN.answerCouncil(s, i, fullRef.current))} onConclude={() => concludeCouncil()} onUnlock={() => setSheet({ k: 'unlock', back: 'councils' })} /></SheetView> : null}
+    {sheet?.k === 'councils' && g.status === 'playing' ? <SheetView key={(g.councils?.active?.id ?? 'list') + '-' + (g.councils?.active?.answers.length ?? 0)} title="Church Councils" sub={'✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Councils g={g} full={full} onConvene={(id) => councilAction('council_convene', id, (s) => CN.conveneCouncil(s, id, fullRef.current))} onAnswer={(i) => councilAction('council_answer', CN.activeCouncil(g)?.id ?? '', (s) => CN.answerCouncil(s, i, fullRef.current))} onConclude={() => concludeCouncil()} onUnlock={() => setSheet({ k: 'unlock', back: 'councils' })} /></SheetView> : null}
     {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{<><Btn kind="quiet" small testID="share-map" label="Share your world map" onPress={() => share('map')} />{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1, paddingRight: 8 }}><T b>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].war > 0 ? <T s={11} b c={C.danger}>HOLY WAR</T> : g.regions[r.id].closed > 0 ? <T s={11} b c={C.danger}>BORDERS CLOSED</T> : g.regions[r.id].schism > 0 ? <T s={11} b c={C.danger}>SCHISM</T> : g.regions[r.id].rival > 0 ? <T s={11} b c={C.danger}>RIVAL MOVEMENT</T> : g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</>}</SheetView> : null}
-    {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
+    {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.status === 'playing' && CN.councilsForScenario(g).length ? <Btn small kind="quiet" testID="chronicle-councils" label="Church Councils" onPress={() => setSheet({ k: 'councils' })} /> : null}{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
     {campaignLocked(g, full) && g.status === 'playing' && !sheet ? <Paywall era price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onLegal={openLegal} onClose={() => { saveRun(g); setSaved(g); setScreen('title'); }} /> : g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
     {ev && g.status === 'playing' && !sheet && g.eraNotice === null ? <View style={st.scrim}><View testID="event" style={st.modal}><T s={11} b c={C.gold}>{E.eraBanner(g).toUpperCase() + (ev.force ? ' · OPPOSING FORCE' : ' · DECISION')}</T><T s={24} serif b mt={4}>{ev.title}</T><T mt={8} c={C.sub}>{E.eventText(g, ev.body)}</T>
       {(['a', 'b'] as const).map((c) => <Pressable key={c} testID={'choice-' + c} disabled={!E.canAfford(g, c)} onPress={() => choose(c)} style={[st.choice, !E.canAfford(g, c) ? { opacity: 0.45 } : null]}><T b s={17}>{ev[c].label}</T>{E.canAfford(g, c) ? null : <T s={12} c={C.sub} mt={2}>Not enough Grace</T>}{(() => { const q = E.choiceParts(g, c); return <View testID={'parts-' + c} style={{ marginTop: 4 }}>{q.pros.length ? <T s={12} b c={C.green}>{'+ ' + q.pros.map((x) => x.replace(/^\+\s*/, '')).join(' \u00b7 ')}</T> : null}{q.cons.length ? <T s={12} b c={C.danger}>{'\u2212 ' + q.cons.map((x) => x.replace(/^[-\u2212]\s*/, '')).join(' \u00b7 ')}</T> : null}</View>; })()}</Pressable>)}</View></View> : null}
@@ -513,59 +513,80 @@ function RegionInspector(p: { g: E.GameState; id: RegionId; onMission: (k: Missi
 }
 function Councils(p: { g: E.GameState; full: boolean; onConvene: (id: CouncilId) => void; onAnswer: (i: number) => void; onConclude: () => void; onUnlock: () => void }) {
   const g = p.g; const list = CN.councilsForScenario(g); const active = CN.activeCouncil(g);
+  const tally = (n: number, total: number, _concluded: boolean) => 'Decisions following the Church’s teaching: ' + n + ' of ' + total;
   if (active && g.councils?.active) {
     const answers = g.councils.active.answers; const q = CN.currentQuestion(g); const total = active.questions.length;
-    return <>
-      <Card testID="council-active" style={{ marginTop: 4 }}>
-        <T s={11} b c={C.gold}>{(active.years + ' \u00b7 ' + active.place).toUpperCase()}</T>
-        <T s={22} b serif mt={2}>{active.name}</T>
-        {answers.length === 0 ? <T s={14} c={C.sub} mt={6}>{active.intro}</T> : null}
-      </Card>
-      {answers.map((a, i) => { const question = active.questions[i]; const chosen = question.positions[a]; const right = !!chosen?.orthodox; return <Card key={i} testID={'council-answered-' + i}>
-        <T s={12} b c={C.sub}>{'QUESTION ' + (i + 1) + ' OF ' + total}</T>
+    const last = answers.length - 1;
+    const feedback = last >= 0 ? (() => {
+      const question = active.questions[last]; const chosen = question.positions[answers[last]]; const right = !!chosen?.orthodox;
+      return <Card testID={'council-answered-' + last}>
+        <T s={12} b c={C.sub}>{'QUESTION ' + (last + 1) + ' OF ' + total}</T>
         <T b mt={2}>{question.question}</T>
         <T s={13} mt={6}>{'Your position: ' + (chosen?.label ?? '')}</T>
         {chosen ? <T s={13} c={C.sub} mt={2}>{chosen.note}</T> : null}
-        <T s={12} b c={right ? C.green : C.danger} mt={6}>{right ? 'THIS FOLLOWS THE CHURCH\u2019S TEACHING' : 'THIS DEPARTS FROM THE CHURCH\u2019S TEACHING'}</T>
+        <T s={12} b c={right ? C.green : C.danger} mt={6}>{right ? 'THIS FOLLOWS THE CHURCH’S TEACHING' : 'THIS DEPARTS FROM THE CHURCH’S TEACHING'}</T>
         <T s={13} mt={2}>{question.teaching}</T>
-      </Card>; })}
-      {q >= 0 ? <Card testID="council-question">
-        <T s={12} b c={C.sub}>{'QUESTION ' + (q + 1) + ' OF ' + total}</T>
-        <T s={18} b serif mt={2}>{active.questions[q].question}</T>
-        {active.questions[q].positions.map((pos, i) => <Pressable key={i} testID={'council-position-' + i} accessibilityRole="button" disabled={!p.full} onPress={() => p.onAnswer(i)} style={[st.choice, !p.full ? { opacity: 0.45 } : null]}><T b s={16}>{pos.label}</T></Pressable>)}
-      </Card> : (() => { const o = CN.councilOutcome(active, answers); const all = o.faithful === o.total; return <Card testID="council-outcome">
-        <T s={12} b c={C.sub}>OUTCOME</T>
-        <T s={18} b serif mt={2}>{all ? 'The council proclaims the Church\u2019s teaching' : o.faithful + ' of ' + o.total + ' decisions follow the Church\u2019s teaching'}</T>
-        <T s={13} c={C.sub} mt={4}>{all ? active.outcome : 'Where the council departs from the Church\u2019s teaching, confusion divides the faithful and the mission suffers.'}</T>
-        <T s={13} b c={all ? C.green : C.blue} mt={6}>{o.lines.join(' \u00b7 ')}</T>
-        <Btn testID="council-conclude" label="Conclude the council" onPress={p.onConclude} />
-      </Card>; })()}
+      </Card>;
+    })() : null;
+    const o = CN.councilOutcome(active, answers); const all = o.faithful === o.total;
+    return <>
+      <Card testID="council-active" style={{ marginTop: 4 }}>
+        <T s={11} b c="#85601B">{(active.years + ' · ' + active.place).toUpperCase()}</T>
+        <T s={22} b serif mt={2}>{active.name}</T>
+        {answers.length === 0 ? <T s={14} c={C.sub} mt={6}>{active.intro}</T> : null}
+      </Card>
+      {q >= 0 ? <>
+        {feedback}
+        <Card testID="council-question">
+          <T s={12} b c={C.sub}>{'QUESTION ' + (q + 1) + ' OF ' + total}</T>
+          <T s={18} b serif mt={2}>{active.questions[q].question}</T>
+          {active.questions[q].positions.map((pos, i) => <Pressable key={i} testID={'council-position-' + i} accessibilityRole="button" disabled={!p.full} onPress={() => p.onAnswer(i)} style={[st.choice, !p.full ? { opacity: 0.45 } : null]}><T b s={16}>{pos.label}</T></Pressable>)}
+        </Card>
+        {!p.full ? <Btn small testID="council-active-unlock" label="See Full Mission Unlock" onPress={p.onUnlock} /> : null}
+      </> : <>
+        <Card testID="council-outcome">
+          <T s={12} b c={C.sub}>OUTCOME</T>
+          <T s={18} b serif mt={2}>{all ? 'The council proclaims the Church’s teaching' : tally(o.faithful, o.total, false)}</T>
+          <T s={13} c={C.sub} mt={4}>{all ? active.outcome : 'The Church’s teaching remains the same. Where the mission departs from it, confusion affects the faithful.'}</T>
+          <T s={13} b c={all ? C.green : C.blue} mt={6}>{o.lines.join(' · ')}</T>
+          {p.full ? <Btn testID="council-conclude" label="Conclude the council" onPress={p.onConclude} /> : <Btn small testID="council-active-unlock" label="See Full Mission Unlock" onPress={p.onUnlock} />}
+        </Card>
+        {feedback}
+      </>}
     </>;
   }
   const concluded = list.filter((c) => CN.councilStatus(g, c.id) === 'concluded');
+  const upcoming = list.filter((c) => CN.councilStatus(g, c.id) === 'upcoming');
   return <>
     <Card testID="councils-intro" style={{ marginTop: 4 }}>
-      <T s={13} c={C.sub}>When a council\u2019s year comes, convene it and choose a position on each question before the bishops. Following the Church\u2019s teaching strengthens the mission; departing from it divides the faithful.</T>
+      <T s={13} c={C.sub}>When a council’s year comes, convene it and choose a position on each question. Following the Church’s teaching strengthens the mission; departing from it divides the faithful.</T>
     </Card>
-    {!p.full ? <Card testID="councils-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>Church councils are included in Full Mission Unlock.</T><Btn small testID="councils-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
+    {!p.full && list.length ? <Card testID="councils-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>Church councils are included in Full Mission Unlock.</T><Btn small testID="councils-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
     {list.length === 0 ? <Card testID="councils-none"><T b>No council gathers during this mission</T><T s={13} c={C.sub} mt={2}>The great councils of the Church were held before this mission begins. Play The Great Commission to convene them.</T></Card> : null}
-    {list.filter((c) => CN.councilStatus(g, c.id) !== 'concluded').map((c) => {
-      const stt = CN.councilStatus(g, c.id); const block = CN.conveneBlock(g, c.id, p.full);
+    {list.filter((c) => { const status = CN.councilStatus(g, c.id); return status === 'ready' || status === 'inProgress'; }).map((c) => {
+      const block = CN.conveneBlock(g, c.id, p.full);
       return <Card key={c.id} testID={'council-' + c.id}>
-        <T s={11} b c={C.gold}>{(c.years + ' \u00b7 ' + c.place).toUpperCase()}</T>
+        <T s={11} b c="#85601B">{(c.years + ' · ' + c.place).toUpperCase()}</T>
         <T s={19} b serif mt={2}>{c.name}</T>
-        {stt !== 'upcoming' ? <T s={13} c={C.sub} mt={4}>{c.intro}</T> : null}
-        {!p.full && stt !== 'upcoming' ? <Btn small kind="quiet" testID={'council-locked-' + c.id} label="See Full Mission Unlock" onPress={p.onUnlock} />
-          : <Btn small kind={stt === 'upcoming' ? 'quiet' : 'blue'} testID={'convene-' + c.id} disabled={!!block} label={block || 'Convene the council'} onPress={() => p.onConvene(c.id)} />}
+        <T s={13} c={C.sub} mt={4}>{c.intro}</T>
+        {p.full ? <Btn small kind="blue" testID={'convene-' + c.id} disabled={!!block} label={block || 'Convene the council'} onPress={() => p.onConvene(c.id)} /> : null}
       </Card>;
     })}
     {concluded.length ? <T s={12} b c={C.sub} mt={18}>CONCLUDED</T> : null}
     {concluded.map((c) => { const d = g.councils!.done[c.id]!; return <Card key={c.id} testID={'council-done-' + c.id}>
-      <T s={11} b c={C.gold}>{(c.years + ' \u00b7 ' + c.place).toUpperCase()}</T>
+      <T s={11} b c="#85601B">{(c.years + ' · ' + c.place).toUpperCase()}</T>
       <T s={19} b serif mt={2}>{c.name}</T>
-      <T s={13} b c={d.faithful === c.questions.length ? C.green : C.sub} mt={4}>{d.faithful + ' of ' + c.questions.length + ' decisions followed the Church\u2019s teaching'}</T>
+      <T s={13} b c={d.faithful === c.questions.length ? C.green : C.sub} mt={4}>{tally(d.faithful, c.questions.length, true)}</T>
+      <T s={12} b c={C.blue} mt={6}>THE CHURCH’S TEACHING</T>
       {c.questions.map((question, i) => <T key={i} s={13} c={C.sub} mt={4}>{question.teaching}</T>)}
     </Card>; })}
+    {upcoming.length ? <Card testID="councils-upcoming">
+      <T b>Later in history</T>
+      {upcoming.map((c) => <View key={c.id} testID={'council-' + c.id} style={{ marginTop: 10 }}>
+        <T s={14} b>{c.name}</T>
+        <T s={12} c={C.sub}>{c.years + ' · ' + c.place}</T>
+      </View>)}
+    </Card> : null}
   </>;
 }
 function Companions(p: { g: E.GameState; full: boolean; onInvite: (id: CompanionId) => void; onRest: (id: CompanionId) => void; onTravel: (id: RegionId) => void; onUnlock: () => void }) {
@@ -659,7 +680,7 @@ function EndScreen(p: { g: E.GameState; meta: Meta; full: boolean; onUnlock: () 
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Stat label="Sparks" value={String(p.g.stats.sparks)} /><Stat label="Gifts" value={p.g.owned.length + '/' + GIFTS.length} /><Stat label="Peak drift" value={String(Math.round(p.g.stats.peakDrift))} /></View>
     {p.g.councils && Object.keys(p.g.councils.done ?? {}).length ? <Card testID="end-councils"><T s={12} b c={C.sub}>COUNCILS CONCLUDED</T>{(Object.keys(p.g.councils.done) as CouncilId[]).filter((id) => COUNCIL_BY_ID[id] && p.g.councils!.done[id]).map((id) => { const d = p.g.councils!.done[id]!; return <T key={id} s={14} serif mt={4}>{COUNCIL_BY_ID[id].name + ': ' + d.faithful + ' of ' + COUNCIL_BY_ID[id].questions.length + ' decisions followed the Church\'s teaching'}</T>; })}</Card> : null}
     {CP.activeCompanions(p.g).length || p.g.companions?.remembered.length ? <Card testID="end-companions"><T s={12} b c={C.sub}>COMPANIONS ON THIS JOURNEY</T><T s={14} serif mt={4}>{Array.from(new Set([...(p.g.companions?.remembered ?? []), ...CP.activeCompanions(p.g).map((c) => c.id)])).map((id) => COMPANION_BY_ID[id].name).join(', ')}</T></Card> : null}
-    {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens Eras 3 to 5 of The Great Commission (Broadcast Era to the Future Horizon), the Age of Renewal, Apostle difficulty and all missionary companions.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
+    {!p.full ? <Card testID="end-unlock"><T b c={C.gold}>Go further</T><T s={13} c={C.sub} mt={2}>Full Mission Unlock opens Eras 3 to 5 of The Great Commission (Broadcast Era to the Future Horizon), the Age of Renewal, Apostle difficulty, all missionary companions and Church councils.</T><Btn small testID="end-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
     <Btn testID="share" label="Share your legacy" onPress={p.onShare} /><Btn testID="again" kind="blue" label="Play again" onPress={p.onAgain} /><Btn kind="quiet" label="Home" onPress={p.onHome} />
   </View></ScrollView></View>;
 }
@@ -691,7 +712,7 @@ function UnlockCard(p: { full: boolean; onUnlock: () => void; onRestore: () => P
 function Paywall(p: { era?: boolean; price: string | null; full: boolean; onBuy: () => Promise<string>; onRestore: () => Promise<string>; onClose: () => void; onLegal: (d: 'privacy' | 'terms') => void }) {
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<string>) => { setBusy(true); try { setMsg(await f()); } finally { setBusy(false); } };
-  const perks = ['Broadcast Era: radio, television and jet flights', 'Digital Era: the web, phones and livestreams', 'Future Horizon: 2030 and beyond', 'Age of Renewal mission (2040)', 'Apostle difficulty', 'Travelling missionary companions'];
+  const perks = ['Broadcast Era: radio, television and jet flights', 'Digital Era: the web, phones and livestreams', 'Future Horizon: 2030 and beyond', 'Age of Renewal mission (2040)', 'Apostle difficulty', 'Travelling missionary companions', 'Playable Church councils'];
   return <View style={st.scrim}><ScrollView style={{ maxHeight: '96%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}><View testID="paywall" style={[st.modal, { backgroundColor: C.blue }]}>
     <T s={12} b c={C.amber} center>{p.era ? '\u2726 AD 1900 \u00b7 ERA 3 OF 5 \u2726' : '\u2726 FULL MISSION UNLOCK \u2726'}</T>
     <T s={30} serif b c={C.white} center mt={4}>{p.era ? 'Carry It to Today' : 'Finish the Mission'}</T>
@@ -724,7 +745,7 @@ const st = StyleSheet.create({
   ticker: { backgroundColor: C.white, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(20,32,52,0.45)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.parchment, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '88%', minHeight: '55%' },
-  councilBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginHorizontal: 12, marginTop: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: '#FBF3DF', borderWidth: 1, borderColor: C.gold },
+  councilBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginHorizontal: 12, marginTop: 6, marginBottom: 6, minHeight: 44, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, backgroundColor: '#FBF3DF', borderWidth: 1, borderColor: C.gold },
   modal: { backgroundColor: C.parchment, margin: 16, marginBottom: 40, borderRadius: 24, padding: 20 },
   choice: { backgroundColor: C.white, borderRadius: 16, padding: 14, marginTop: 10, borderWidth: 1, borderColor: C.line, minHeight: 64 },
   edge: { position: 'absolute', bottom: 8, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: C.amber, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 4 },
