@@ -2,6 +2,7 @@
 import { BASE_MODS, WORKS, DIFFICULTIES, ERAS, ERA_IDX, EVENTS, FEASTS, GIFTS, GIFT_BY_ID, MISSIONS, ORIGIN_BY_ID, REGIONS, REGION_BY_ID, RANKS, SCENARIO_BY_ID, type Difficulty, type EraDef, type EventDef, type MissionId, type Mods, type RegionId, type ScenarioId } from '../content/data';
 import { REGION_DOTS } from '../content/mapdots';
 import { fxParts } from '../content/events';
+import { afterCompanionMission, companionDiscountCost, companionGrowth, missionCompanions, tickCompanions, travelBlock, travelParty, type CompanionState } from './companions';
 
 export interface RegionState { f: number; reached: boolean; persecution: number; lit: boolean; litDay?: number; firstLitDay?: number; mile: number; boostUntil: number; shieldUntil: number;
   /** Days left with borders closed (Iron Curtain style): no land, sea or air routes in or out, no planting, slower growth. */ closed: number; /** Believers organised an underground Church: closure hurts less. */ hidden?: boolean;
@@ -18,6 +19,7 @@ export interface GameState {
   buff: { amount: number; until: number }; status: 'playing' | 'won' | 'lost';
   /** Gifts closed off for good by choices; gifts made half price by choices. */ locked: string[]; discounts: string[];
   /** Mission stance: Quiet keeps a low profile, Bold spreads fast and draws attention. */ stance: Stance; stanceDay: number; /** Levels bought in each repeatable work. */ works?: Record<string, number>; /** Day Go to Ground is next allowed. */ lowDay?: number;
+  /** Travelling missionary and companions (1.2.0). Absent in saved journeys from earlier versions until the player uses them. */ companions?: CompanionState;
   stats: { sparks: number; graceEarned: number; events: number; peakDrift: number; feasts: number; missions: number; eraDays: number[]; decisions?: number[]; pushbacks: number; peakTension: number; closures: number; schisms: number; rivals: number };
 }
 export type Stance = 'quiet' | 'steady' | 'bold';
@@ -158,7 +160,8 @@ function seaOk(a: RegionId, b: RegionId, m: Mods) { const A = REGION_BY_ID[a], B
 
 // Regional Missions
 /** Planting in a hostile land costs more; every mission makes the next a little dearer. */
-export function missionCost(s: GameState, k: MissionId, id?: RegionId): number { if (k === 'vigil') return 0; if (k === 'lielow') return 1 + Math.floor(s.era / 2); const extra = k === 'plant' && id ? Math.round(REGION_BY_ID[id].hostility * 6) : 0; return MISSIONS[k].base + extra + Math.floor(s.stats.missions * TUNE.missionScale * eraTax(s)); }
+function baseMissionCost(s: GameState, k: MissionId, id?: RegionId): number { if (k === 'vigil') return 0; if (k === 'lielow') return 1 + Math.floor(s.era / 2); const extra = k === 'plant' && id ? Math.round(REGION_BY_ID[id].hostility * 6) : 0; return MISSIONS[k].base + extra + Math.floor(s.stats.missions * TUNE.missionScale * eraTax(s)); }
+export function missionCost(s: GameState, k: MissionId, id?: RegionId): number { return companionDiscountCost(s, k, id, baseMissionCost(s, k, id)); }
 export function canPlant(s: GameState, id: RegionId, m = mods(s)): boolean {
   if (s.regions[id].reached || s.regions[id].closed > 0 || s.regions[id].war > 0) return false; const r = REGION_BY_ID[id];
   return REGIONS.some((o) => { const so = s.regions[o.id]; if (!so.reached || so.f < 0.02 || so.closed > 0) return false; return o.neighbours.includes(id) || seaOk(o.id, id, m) || (m.air > 0 && o.air && r.air) || m.digital > 0; });
@@ -176,7 +179,7 @@ export function missionAvailable(s: GameState, k: MissionId, id: RegionId): bool
 }
 export function canMission(s: GameState, k: MissionId, id: RegionId): boolean { return missionAvailable(s, k, id) && s.grace >= missionCost(s, k, id); }
 export function runMission(s: GameState, k: MissionId, id: RegionId): boolean {
-  if (!canMission(s, k, id)) return false; s.grace -= missionCost(s, k, id); if (k !== 'vigil' && k !== 'lielow') s.stats.missions++; const st = s.regions[id]; const r = REGION_BY_ID[id];
+  if (!canMission(s, k, id)) return false; const helpers = missionCompanions(s, k, id); s.grace -= missionCost(s, k, id); if (k !== 'vigil' && k !== 'lielow') s.stats.missions++; const st = s.regions[id]; const r = REGION_BY_ID[id];
   if (k === 'plant') { st.reached = true; st.f = Math.max(st.f, TUNE.plantF); const from = REGIONS.find((o) => s.regions[o.id].reached && o.id !== id && o.neighbours.includes(id)) ?? REGIONS.find((o) => s.regions[o.id].reached && o.id !== id)!; s.routes.unshift({ from: from.id, to: id, kind: 'mission', day: s.day }); if (s.routes.length > 20) s.routes.length = 20; if (TUNE.plantDrift) s.drift = clamp(s.drift - TUNE.plantDrift * (pilgrim(s) ? PILGRIM.driftTools : 1), 0, 100); addNotice(s, 3 + r.hostility * 10); news(s, 'Missionaries plant the first community in ' + r.name + '.'); }
   else if (k === 'boost') { st.boostUntil = s.day + MISSIONS.boost.days; addNotice(s, 1 + r.hostility * 5); news(s, 'A Local Mission Boost fires up the faithful in ' + r.name + '.'); }
   else if (k === 'peace') { st.war = 0; st.schism = 0; addTension(s, -18); news(s, 'Peace envoys travel to ' + r.name + '. Tempers cool.'); }
@@ -185,8 +188,12 @@ export function runMission(s: GameState, k: MissionId, id: RegionId): boolean {
   else if (k === 'lielow') { s.lowDay = s.day + MISSIONS.lielow.days; addTension(s, -7); st.f = clamp(st.f - 0.01, 0.001, 0.995); s.drift = clamp(s.drift + 1.5, 0, 100); news(s, 'Believers lie low. The authorities lose interest for now.'); }
   else if (k === 'open') { st.closed = 0; addTension(s, 4); news(s, 'Patient diplomacy reopens the borders of ' + r.name + '.'); }
   else { st.persecution = 0; st.shieldUntil = s.day + MISSIONS.shield.days; if (TUNE.shieldDrift) s.drift = clamp(s.drift - TUNE.shieldDrift * (pilgrim(s) ? PILGRIM.driftTools : 1), 0, 100); addTension(s, -3); news(s, 'A Persecution Shield protects believers in ' + r.name + '.'); }
+  afterCompanionMission(s, k, id, helpers);
   return true;
 }
+
+export function partyTravelBlock(s: GameState, to: RegionId): string { return travelBlock(s, to, mods(s)); }
+export function travelWithCompanions(s: GameState, to: RegionId, full: boolean): boolean { return travelParty(s, to, mods(s), full); }
 
 export function dateOf(s: GameState): { y: number; m: number; d: number } {
   const sc = scen(s); if (!sc.calendar) { const y = Math.floor(yearOf(s)); return { y, m: 1, d: 1 }; }
@@ -217,7 +224,9 @@ export const ERA_BONUS = 5;
 
 export function tick(s: GameState): void {
   if (s.status !== 'playing' || s.pending || s.eraNotice !== null) return;
+  const previousYear = s.companions ? yearOf(s) : 0;
   s.day++;
+  if (s.companions) tickCompanions(s, previousYear);
   // 0. Era progression
   const ei = eraIndexForYear(yearOf(s)); if (ei > s.era) { s.era = ei; s.eraNotice = ei; s.stats.eraDays[ei] = s.day; addGrace(s, ERA_BONUS); news(s, 'A new era dawns: ' + ERAS[ei].name + '. New gifts are ready.'); }
   const m = mods(s); const df = diff(s); const sc = scen(s); const era = eraOf(s);
@@ -226,6 +235,7 @@ export function tick(s: GameState): void {
     const st = s.regions[r.id]; if (!st.reached) continue;
     let g = 0.0023 * (TUNE.eraG[s.era] ?? 1) * (sc.eraGrowth?.[s.era] ?? era.growth) * (sc.growthMult ?? 1) * m.spread * df.growth * receptivity(s, r.id, m);
     if (s.day < st.boostUntil) g *= 1 + MISSIONS.boost.amount;
+    if (s.companions) g *= companionGrowth(s, r.id);
     let strong = 0; for (const n of r.neighbours) if (s.regions[n].f >= 0.25) strong++; g *= 1 + Math.min(4, strong) * TUNE.neighbourBonus;
     g *= 1 - 0.4 * r.hostility * (s.tension / 100) * (1 - m.persRes * 0.5);
     if (st.rival > 0) { g *= 0.6; st.f -= st.f * 0.0012 * (1 - m.secRes * 0.5); s.drift = clamp(s.drift + 0.004, 0, 100); if (--st.rival === 0) news(s, 'The rival movement in ' + r.name + ' fades.'); }
