@@ -50,6 +50,7 @@ workflows:
           set -euo pipefail
           cd ios
           pod install --repo-update
+          python3 ../ci/fix_fmt_consteval.py
           test -d SpreadtheGospel.xcworkspace
       - name: Configure App Store signing
         script: |
