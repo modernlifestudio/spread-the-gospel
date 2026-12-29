@@ -100,4 +100,3 @@ export const COMPANIONS: CompanionDef[] = [
 
 export const COMPANION_BY_ID = Object.fromEntries(COMPANIONS.map((c) => [c.id, c])) as Record<CompanionId, CompanionDef>;
 export const MAX_COMPANIONS = 3;
-

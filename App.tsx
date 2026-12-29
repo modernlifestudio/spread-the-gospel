@@ -46,10 +46,10 @@ const pct = (f: number) => Math.round(f * 100) + '%';
 function T(p: { children: React.ReactNode; s?: number; c?: string; b?: boolean; serif?: boolean; center?: boolean; mt?: number; n?: number; testID?: string }) {
   return <Text testID={p.testID} numberOfLines={p.n} style={{ fontSize: p.s ?? 15, color: p.c ?? C.ink, fontWeight: p.b ? '700' : '400', fontFamily: p.serif ? SERIF : undefined, textAlign: p.center ? 'center' : 'left', marginTop: p.mt ?? 0 }}>{p.children}</Text>;
 }
-function Btn(p: { label: string; onPress: () => void; kind?: 'gold' | 'blue' | 'quiet'; disabled?: boolean; testID?: string; flex?: boolean; small?: boolean }) {
+function Btn(p: { label: string; onPress: () => void; kind?: 'gold' | 'blue' | 'quiet'; disabled?: boolean; testID?: string; flex?: boolean | number; small?: boolean; compact?: boolean }) {
   const k = p.kind ?? 'gold'; const bg = p.disabled ? '#D9D4C7' : k === 'gold' ? C.gold : k === 'blue' ? C.blue : C.white;
-  return <Pressable testID={p.testID} disabled={p.disabled} onPress={p.onPress} style={({ pressed }) => [{ backgroundColor: bg, borderRadius: 14, paddingVertical: p.small ? 10 : 15, paddingHorizontal: 16, alignItems: 'center', marginTop: 10, borderWidth: k === 'quiet' ? 1 : 0, borderColor: C.line, opacity: pressed ? 0.8 : 1 }, p.flex ? { flex: 1 } : null]}>
-    <Text style={{ color: k === 'quiet' ? C.blue : C.white, fontWeight: '700', fontSize: p.small ? 14 : 17 }}>{p.label}</Text></Pressable>;
+  return <Pressable testID={p.testID} disabled={p.disabled} onPress={p.onPress} style={({ pressed }) => [{ backgroundColor: bg, borderRadius: 14, paddingVertical: p.small ? 10 : 15, paddingHorizontal: p.compact ? 4 : 16, justifyContent: 'center', alignItems: 'center', marginTop: 10, borderWidth: k === 'quiet' ? 1 : 0, borderColor: C.line, opacity: pressed ? 0.8 : 1 }, p.flex ? { flex: typeof p.flex === 'number' ? p.flex : 1 } : null]}>
+    <Text style={{ color: k === 'quiet' ? C.blue : C.white, fontWeight: '700', fontSize: p.small ? 14 : 17, textAlign: 'center' }} numberOfLines={p.compact ? 1 : undefined} adjustsFontSizeToFit={p.compact ? true : undefined} minimumFontScale={p.compact ? 0.8 : undefined}>{p.label}</Text></Pressable>;
 }
 function Bar(p: { v: number; colour: string; h?: number; testID?: string }) { return <View testID={p.testID} style={{ height: p.h ?? 8, backgroundColor: '#E9E3D6', borderRadius: 6, overflow: 'hidden', marginTop: 6 }}><View style={{ width: (Math.max(0, Math.min(100, p.v * 100)) + '%') as DimensionValue, height: '100%', backgroundColor: p.colour, borderRadius: 6 }} /></View>; }
 function Card(p: { children: React.ReactNode; style?: object; testID?: string; onPress?: () => void; selected?: boolean }) {
@@ -395,9 +395,9 @@ function Root() {
           <T s={11} c={C.sub} mt={3} testID="stance-line">{E.STANCES.find((x) => x.id === g.stance)!.line + (E.canSetStance(g, g.stance === 'bold' ? 'quiet' : 'bold') || g.grace < 2 ? ' Change for \u2726 2.' : ' Can change in ' + Math.max(0, 20 - (g.day - g.stanceDay)) + ' days.')}</T>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Btn flex small testID="open-gifts" label={affordable ? 'Gifts of Grace \u2022' : 'Gifts of Grace'} onPress={() => setSheet({ k: 'tree', tree: 'outreach' })} />
-          <Btn flex small testID="open-regions" kind="blue" label="Regions" onPress={() => setSheet({ k: 'regions' })} />
-          <Btn flex small testID="open-companions" kind="quiet" label={CP.activeCompanions(g).length ? 'Companions ' + CP.activeCompanions(g).length : 'Companions'} onPress={() => setSheet({ k: 'companions' })} />
+          <Btn flex={1.2} small compact testID="open-gifts" label={affordable ? 'Gifts of Grace \u2022' : 'Gifts of Grace'} onPress={() => setSheet({ k: 'tree', tree: 'outreach' })} />
+          <Btn flex={0.85} small compact testID="open-regions" kind="blue" label="Regions" onPress={() => setSheet({ k: 'regions' })} />
+          <Btn flex={1.1} small compact testID="open-companions" kind="quiet" label="Companions" onPress={() => setSheet({ k: 'companions' })} />
         </View>
       </View>
       {toast ? <View pointerEvents="none" style={st.toast}><Text style={{ color: C.blue, fontWeight: '800' }}>{toast}</Text></View> : null}
