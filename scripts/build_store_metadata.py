@@ -5,7 +5,7 @@ meta = {
  'keywords_en-GB': 'catholic,church,saints,history,simulator,evangelisation,map,pope,religion,rome,prayer,holy,peace',
  'keywords_en-US': 'bible,faith,missionary,jesus,apostles,evangelism,offline,jerusalem,scripture,god,grace',
  'promo': 'From AD 33 to radio, the internet and beyond: carry the Gospel through five eras of history and light up every region of the world.',
- 'whats_new': 'You can now optionally sign up for new prayers, games and updates from Modern Life by email, whenever you like in Settings. Game Center now offers sign-in after your first achievement or when you open Game Center, and keeps the progress you earn before then.',
+ 'whats_new': 'New: Daily Saint Quiz brings one short quiz a day about a saint, the same for everyone, with a streak and a share card. Weekly World Race challenges you to light the whole world fastest each week, with a family challenge: share your result by link or code and compare progress on this week's board. You can now optionally sign up for new prayers, games and updates from Modern Life by email, whenever you like in Settings. Game Center now offers sign-in after your first achievement or when you open Game Center, and keeps the progress you earn before then.',
 }
 desc = open('description.txt').read().strip()
 limits = {'name':30,'subtitle':30,'keywords_en-GB':100,'keywords_en-US':100,'promo':170,'whats_new':4000}

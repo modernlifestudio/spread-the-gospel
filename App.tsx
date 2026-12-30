@@ -21,6 +21,9 @@ import { COMPANIONS, COMPANION_BY_ID, type CompanionDef, type CompanionId } from
 import { EVENTS } from './src/content/events';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchPackProducts, fetchProduct, listenForPurchases, loadEntitlements, purchaseFullUnlock, purchasePack, restorePurchases } from './src/ui/iap';
+import { DailyExtrasCard, SaintQuizSheet, WorldRaceSheet, RaceEndCard } from './src/ui/dailyPlay';
+import * as SQ from './src/engine/saintQuiz';
+import * as WR from './src/engine/worldRace';
 import { DEFAULT_META, loadMeta, loadRun, saveMeta, saveRun, unlockedDifficulties, unlockedScenarios, type Meta } from './src/ui/storage';
 import * as GR from './src/ui/growth';
 import { askNotificationPermission, cancelReminders, growthStore, listenForReminderTaps, notificationPermission, openCrossLinkApp, openInAppBrowser, openSystemSettings, openWebLink, requestNativeReview, scheduleWeeklyReminder, scheduleDailyReminder, cancelDailyReminder } from './src/ui/growthNative';
@@ -31,7 +34,7 @@ const REMINDER_BODY = 'Your mission is waiting. Continue carrying the light to e
 /** App Store page added to shared results so a share leads straight to the App Store. */
 const APP_STORE_LINK = 'https://apps.apple.com/app/id6846736972';
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
-type Sheet = null | { k: 'packs' } | { k: 'journey' } | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock'; back?: 'companions' | 'councils' } | { k: 'companions' } | { k: 'councils' };
+type Sheet = null | { k: 'packs' } | { k: 'journey' } | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock'; back?: 'companions' | 'councils' } | { k: 'companions' } | { k: 'councils' } | { k: 'quiz' } | { k: 'race' };
 const BUILD_LABEL = '1.3.1 (19)';
 const DAILY_TITLE = "Today's mission awaits";
 const DAILY_BODY = 'Your daily goal in Spread the Gospel is ready. A few minutes can carry the light a little further.';
@@ -142,6 +145,25 @@ function Root() {
     const g0 = GR.startSession(gs, Date.now(), existing, m.rated); growthRef.current = g0; setGrowth(g0); GR.saveGrowth(growthStore, g0); setGrowthReady(true);
     if (m.tutorialDone) updateGrowth((g) => GR.markOnboardingComplete(g, Date.now()));
     try { const [a, b] = await Promise.all([Audio.Sound.createAsync(require('./assets/chime.wav')), Audio.Sound.createAsync(require('./assets/bless.wav'))]); sounds.current = { chime: a.sound, bless: b.sound }; } catch { /* audio unavailable */ } })(); }, []);
+  // ---- 1.3.1: Daily Saint Quiz and Weekly World Race (stored on the device only).
+  const [quiz, setQuiz] = useState<SQ.SaintQuizState>(SQ.defaultSaintQuiz()); const quizRef = useRef(quiz);
+  const [race, setRace] = useState<WR.WorldRaceState>(WR.defaultWorldRace()); const raceRef = useRef(race);
+  const [quizDay, setQuizDay] = useState(SQ.utcDayKey()); const [raceWeek, setRaceWeek] = useState(WR.weekKey());
+  const racingRef = useRef(false); const [racing, setRacing] = useState(false); const [raceRunSaved, setRaceRunSaved] = useState(false);
+  const raceWeekOfRun = useRef<string | null>(null); const [raceBestNow, setRaceBestNow] = useState(false);
+  const setRacingBoth = (v: boolean) => { racingRef.current = v; setRacing(v); };
+  const updateQuiz = (fn: (q: SQ.SaintQuizState) => SQ.SaintQuizState) => { const n = fn(quizRef.current); if (n === quizRef.current) return; quizRef.current = n; setQuiz(n); AsyncStorage.setItem(SQ.SAINT_QUIZ_KEY, JSON.stringify(n)).catch(() => undefined); };
+  const updateRace = (fn: (r: WR.WorldRaceState) => WR.WorldRaceState) => { const n = fn(raceRef.current); if (n === raceRef.current) return; raceRef.current = n; setRace(n); AsyncStorage.setItem(WR.WORLD_RACE_KEY, JSON.stringify(n)).catch(() => undefined); };
+  const saveRaceRun = (g: E.GameState | null) => { if (!g || g.status !== 'playing') { AsyncStorage.removeItem(WR.RACE_RUN_KEY).catch(() => undefined); setRaceRunSaved(false); } else { AsyncStorage.setItem(WR.RACE_RUN_KEY, JSON.stringify(g)).catch(() => undefined); setRaceRunSaved(true); } };
+  /** Saves the current run: a race run goes to its own slot so the player's mission is never overwritten. */
+  const persist = (g: E.GameState | null) => { if (racingRef.current) saveRaceRun(g); else saveRun(g); };
+  useEffect(() => { Promise.all([AsyncStorage.getItem(SQ.SAINT_QUIZ_KEY), AsyncStorage.getItem(WR.WORLD_RACE_KEY), AsyncStorage.getItem(WR.RACE_RUN_KEY)]).then(([a, b, c]) => {
+    const q = SQ.parseSaintQuiz(a); quizRef.current = q; setQuiz(q);
+    const r = WR.parseWorldRace(b); raceRef.current = r; setRace(r);
+    let run: E.GameState | null = null; try { run = c ? JSON.parse(c) as E.GameState : null; } catch { run = null; }
+    setRaceRunSaved(!!run && run.v === 4 && run.status === 'playing' && r.runWeek === WR.weekKey());
+  }).catch(() => undefined); }, []);
+  useEffect(() => { const t = setInterval(() => { setQuizDay(SQ.utcDayKey()); setRaceWeek(WR.weekKey()); }, 60000); return () => clearInterval(t); }, []);
   const updateMeta = (fn: (m: Meta) => Meta) => { const n = fn(metaRef.current); setMeta(n); saveMeta(n); };
   const play = (k: 'chime' | 'bless') => { if (!metaRef.current.sound) return; const s = sounds.current[k]; if (s) s.replayAsync().catch(() => undefined); };
   const buzz = (k: 'light' | 'success') => { if (!metaRef.current.haptics) return; try { (k === 'light' ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light) : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)).catch(() => undefined); } catch { /* no haptics */ } };
@@ -152,8 +174,8 @@ function Root() {
     if (screen !== 'game' || paused) return;
     const id = setInterval(() => { const s = gRef.current; if (!s) return; const before = s.status; const lit = E.litCount(s); CP.syncCompanionAccess(s, fullRef.current); E.tick(s);
       if (E.litCount(s) > lit) { play('bless'); buzz('success'); }
-      if (s.day % 15 === 0 || s.pending || s.eraNotice !== null) { saveRun(s); syncGameCenter(s).catch(() => undefined); if (s.eraNotice !== null) { play('bless'); buzz('success'); } }
-      if (s.status !== before) finish(s); const reachedNow = E.reachedCount(s); if (reachedNow > reachedSeen.current) goalProgress('regions', reachedNow - reachedSeen.current); reachedSeen.current = reachedNow; redraw(); }, E.TICK_MS[speed === 2 ? 2 : 1]);
+      if (s.day % 15 === 0 || s.pending || s.eraNotice !== null) { persist(s); if (!racingRef.current) syncGameCenter(s).catch(() => undefined); if (s.eraNotice !== null) { play('bless'); buzz('success'); } }
+      if (s.status !== before) finish(s); const reachedNow = E.reachedCount(s); if (reachedNow > reachedSeen.current) (racingRef.current ? undefined : goalProgress('regions', reachedNow - reachedSeen.current)); reachedSeen.current = reachedNow; redraw(); }, E.TICK_MS[speed === 2 ? 2 : 1]);
     return () => clearInterval(id);
   }, [screen, paused, speed]);
   // ---- Game Center: queue progress on the device; sign in only on an achievement during play or when the player opens Game Center.
@@ -187,8 +209,16 @@ function Root() {
     if (!ok) flash('Sign in to Game Center in iOS Settings to view achievements and leaderboards');
   };
   useEffect(() => { setGameCenterAccessPoint(screen === 'title' && !sheet); }, [screen, sheet]);
-  useEffect(() => { const sub = AppState.addEventListener('change', (st) => { if (st !== 'active' && gRef.current) { saveRun(gRef.current); setSpeed(0); } }); return () => sub.remove(); }, []);
+  useEffect(() => { const sub = AppState.addEventListener('change', (st) => { if (st !== 'active' && gRef.current) { persist(gRef.current); setSpeed(0); } }); return () => sub.remove(); }, []);
+  const finishRace = (s: E.GameState) => {
+    const week = raceWeekOfRun.current ?? WR.weekKey();
+    const result: WR.RaceResult = { won: s.status === 'won', days: Math.round(s.day), lit: E.litCount(s), faithful: Math.round(E.regionAvgPct(s) * 100) };
+    setRaceBestNow(WR.isBetter(result, raceRef.current.best[week]));
+    updateRace((r) => WR.recordRaceResult(r, week, result));
+    saveRaceRun(null);
+  };
   const finish = (s: E.GameState) => {
+    if (racingRef.current) { finishRace(s); return; }
     syncGameCenter(s).catch(() => undefined);
     saveRun(null); setSaved(null);
     updateMeta((m) => { const won = s.status === 'won'; const saints = won ? Array.from(new Set([...m.saints, ...REGIONS.map((r) => r.patron)])) : Array.from(new Set([...m.saints, ...REGIONS.filter((r) => s.regions[r.id].lit).map((r) => r.patron)]));
@@ -197,34 +227,52 @@ function Root() {
     if (s.status === 'won') updateGrowth((g) => GR.markReviewMilestone(g));
     updateRet((r) => RT.recordFinish(r, s.scenario, s.status === 'won', RT.dayKey()));
   };
-  const start = (origin?: string) => { if (!canStart(setup.scenario, setup.difficulty, full, packsRef.current)) { setSheet(packForScenario(setup.scenario) ? { k: 'packs' } : { k: 'unlock' }); return; } updateRet((r) => RT.recordStart(r, setup.scenario, RT.dayKey())); const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; reachedSeen.current = E.reachedCount(s); setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
-  const resume = () => { if (!saved) return; gRef.current = saved; reachedSeen.current = E.reachedCount(saved); setSpeed(0); setScreen('game'); redraw(); };
-  const spark = (id: number) => { const s = gRef.current; if (!s) return; const k = s.sparks.find((x) => x.id === id); const v = E.collectSpark(s, id); if (v) { goalProgress('sparks'); play(k?.blessed ? 'bless' : 'chime'); buzz('light'); flash('+' + v + ' Grace'); redraw(); } };
-  const buyWork = (id: string) => { const s = gRef.current; if (s && E.buyWork(s, id)) { goalProgress('gifts'); play('bless'); buzz('success'); saveRun(s); syncGameCenter(s).catch(() => undefined); redraw(); } };
-  const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { goalProgress('gifts'); play('bless'); buzz('success'); saveRun(s); syncGameCenter(s).catch(() => undefined); redraw(); } };
-  const onEra = () => { const s = gRef.current; if (s) { E.dismissEra(s); saveRun(s); redraw(); } };
-  const fullRef = useRef(full); fullRef.current = full;
+  const start = (origin?: string) => { setRacingBoth(false); if (!canStart(setup.scenario, setup.difficulty, full, packsRef.current)) { setSheet(packForScenario(setup.scenario) ? { k: 'packs' } : { k: 'unlock' }); return; } updateRet((r) => RT.recordStart(r, setup.scenario, RT.dayKey())); const s = E.newGame({ origin: origin ?? setup.origin, scenario: setup.scenario, difficulty: setup.difficulty }); gRef.current = s; reachedSeen.current = E.reachedCount(s); setSaved(null); saveRun(s); setSpeed(1); setSheet(null); setScreen('game'); if (!metaRef.current.tutorialDone) setTutorial(0); redraw(); };
+  const resume = () => { setRacingBoth(false); if (!saved) return; gRef.current = saved; reachedSeen.current = E.reachedCount(saved); setSpeed(0); setScreen('game'); redraw(); };
+  const startRace = async () => {
+    const week = WR.weekKey(); setRaceWeek(week);
+    let run: E.GameState | null = null;
+    if (raceRef.current.runWeek === week) { try { const c = await AsyncStorage.getItem(WR.RACE_RUN_KEY); const x = c ? JSON.parse(c) as E.GameState : null; if (x && x.v === 4 && x.status === 'playing') run = x; } catch { run = null; } }
+    if (!run) { run = E.newGame({ origin: WR.RACE_ORIGIN, scenario: WR.RACE_SCENARIO, difficulty: WR.RACE_DIFFICULTY, seed: WR.weekSeed(week) }); updateRace((r) => WR.recordRaceAttempt(r, week)); }
+    raceWeekOfRun.current = week; setRacingBoth(true); gRef.current = run; reachedSeen.current = E.reachedCount(run); saveRaceRun(run);
+    setSpeed(run.day > 0 ? 0 : 1); setTutorial(-1); setSheet(null); setScreen('game'); redraw();
+  };
+  const leaveRace = (openBoard: boolean) => { setRacingBoth(false); gRef.current = null; setSheet(openBoard ? { k: 'race' } : null); setScreen('title'); };
+  const shareRace = async () => { const text = WR.raceShareText(raceRef.current, WR.weekKey()); if (!text) { flash('Finish a race this week to share your result'); return; } trackGrowth('share_tap', { placement: 'result' }); try { await Share.share({ message: text + '\n' + APP_STORE_LINK }); } catch { flash('Sharing is not available here'); } };
+  const addRaceCode = (code: string): string => {
+    const e = WR.decodeRaceCode(code);
+    if (!e) return 'That code could not be read. Check it and try again.';
+    if (e.week !== WR.weekKey()) return 'That result is from another week. Ask for this week\'s code.';
+    const res = WR.addFamilyResult(raceRef.current, e); updateRace(() => res.state);
+    return res.outcome === 'added' ? e.name + ' joined this week\'s board.' : res.outcome === 'updated' ? e.name + '\'s best result was updated.' : res.outcome === 'kept' ? e.name + ' is already on the board with a better result.' : 'This week\'s family board is full.';
+  };
+  const shareQuiz = async () => { trackGrowth('share_tap', { placement: 'result' }); try { await Share.share({ message: SQ.quizShareText(quizRef.current, SQ.utcDayKey()) + '\n' + APP_STORE_LINK }); } catch { flash('Sharing is not available here'); } };
+  const spark = (id: number) => { const s = gRef.current; if (!s) return; const k = s.sparks.find((x) => x.id === id); const v = E.collectSpark(s, id); if (v) { if (!racingRef.current) goalProgress('sparks'); play(k?.blessed ? 'bless' : 'chime'); buzz('light'); flash('+' + v + ' Grace'); redraw(); } };
+  const buyWork = (id: string) => { const s = gRef.current; if (s && E.buyWork(s, id)) { if (!racingRef.current) goalProgress('gifts'); play('bless'); buzz('success'); persist(s); if (!racingRef.current) syncGameCenter(s).catch(() => undefined); redraw(); } };
+  const buyGift = (id: string) => { const s = gRef.current; if (s && E.buy(s, id)) { if (!racingRef.current) goalProgress('gifts'); play('bless'); buzz('success'); persist(s); if (!racingRef.current) syncGameCenter(s).catch(() => undefined); redraw(); } };
+  const onEra = () => { const s = gRef.current; if (s) { E.dismissEra(s); persist(s); redraw(); } };
+  const fullRef = useRef(full); fullRef.current = racing ? false : full;
   const syncCompanions = (s: E.GameState) => CP.syncCompanionAccess(s, fullRef.current);
   const companionAction = (event: 'companion_invite' | 'companion_rest' | 'companion_travel', id: string, fn: (s: E.GameState) => boolean) => {
     const s = gRef.current; if (!s || s.status !== 'playing' || campaignLocked(s, fullRef.current)) return;
     syncCompanions(s);
-    if (fn(s)) { trackGrowth(event, { route: id.toLowerCase() }); buzz(event === 'companion_invite' ? 'success' : 'light'); if (event === 'companion_invite') play('bless'); saveRun(s); redraw(); }
+    if (fn(s)) { trackGrowth(event, { route: id.toLowerCase() }); buzz(event === 'companion_invite' ? 'success' : 'light'); if (event === 'companion_invite') play('bless'); persist(s); redraw(); }
   };
   const companionTravel = (id: RegionId) => companionAction('companion_travel', id, (s) => E.travelWithCompanions(s, id, fullRef.current));
   const councilAction = (event: 'council_convene' | 'council_answer', id: string, fn: (s: E.GameState) => boolean) => {
     const s = gRef.current; if (!s) return;
     CN.repairCouncils(s);
-    if (fn(s)) { trackGrowth(event, { route: id.toLowerCase() }); buzz('light'); saveRun(s); redraw(); }
+    if (fn(s)) { trackGrowth(event, { route: id.toLowerCase() }); buzz('light'); persist(s); redraw(); }
   };
   const concludeCouncil = () => {
     const s = gRef.current; if (!s) return;
     const id = CN.activeCouncil(s)?.id ?? '';
     const o = CN.concludeCouncil(s, fullRef.current);
-    if (o) { trackGrowth('council_conclude', { route: id, result: o.faithful === o.total ? 'faithful' : 'departed' }); goalProgress('decisions'); buzz('success'); play('bless'); saveRun(s); redraw(); }
+    if (o) { trackGrowth('council_conclude', { route: id, result: o.faithful === o.total ? 'faithful' : 'departed' }); if (!racingRef.current) goalProgress('decisions'); buzz('success'); play('bless'); persist(s); redraw(); }
   };
-  const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s) syncCompanions(s); if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); saveRun(s); redraw(); } };
-  const setStance = (x: E.Stance) => { const s = gRef.current; if (s && E.setStance(s, x)) { buzz('light'); saveRun(s); redraw(); } };
-  const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { goalProgress('decisions'); buzz('light'); saveRun(s); redraw(); } };
+  const mission = (k: MissionId, id: RegionId) => { const s = gRef.current; if (s) syncCompanions(s); if (s && E.runMission(s, k, id)) { play('bless'); buzz('success'); flash(MISSIONS[k].name + ' ✓'); persist(s); redraw(); } };
+  const setStance = (x: E.Stance) => { const s = gRef.current; if (s && E.setStance(s, x)) { buzz('light'); persist(s); redraw(); } };
+  const choose = (c: 'a' | 'b') => { const s = gRef.current; if (s && E.resolveEvent(s, c)) { if (!racingRef.current) goalProgress('decisions'); buzz('light'); persist(s); redraw(); } };
   const share = async (placement: 'result' | 'map' | 'settings' = 'settings') => { const s = gRef.current; const msg = s && s.status !== 'playing' ? E.shareText(s) : placement === 'map' && s ? 'My world map in Spread the Gospel: ' + E.litCount(s) + ' of 14 regions illuminated so far. Can you illuminate every region?' : 'I am spreading the light of faith across the world in Spread the Gospel. Can you illuminate every region?'; trackGrowth('share_tap', { placement }); try { await Share.share({ message: GR.shareMessage(msg, placement) }); } catch { flash('Sharing is not available here'); } };
   // Rate opens the App Store write-review page directly (Tom, 22 Dec 2026). The automatic prompt after the first win is unchanged.
   const rate = () => Linking.openURL('https://apps.apple.com/app/id6846736972?action=write-review').catch(() => flash('Please rate us on the App Store.'));
@@ -233,6 +281,15 @@ function Root() {
 
   // ---- Incoming links (cold start and warm), applied only after saved progress has loaded.
   const applyLink = (url: string | null) => {
+    const raceEntry = WR.decodeRaceCode(url && /spreadthegospel:\/\/race\//i.test(url) ? url : null);
+    if (raceEntry) {
+      setScreen('title');
+      if (racingRef.current) { persist(gRef.current); setRacingBoth(false); gRef.current = null; }
+      if (raceEntry.week === WR.weekKey()) { const res = WR.addFamilyResult(raceRef.current, raceEntry); updateRace(() => res.state); flash(res.outcome === 'full' ? 'This week\'s family board is full.' : raceEntry.name + ' joined this week\'s board.'); }
+      else flash('That family result is from another week.');
+      setSheet({ k: 'race' });
+      return;
+    }
     const r = GR.parseDeepLink(url);
     updateGrowth((g) => GR.track(g, 'deep_link_open', Date.now(), { route: GR.routeName(r) }));
     const cur = gRef.current; const run = cur && cur.status === 'playing' ? cur : savedRef.current;
@@ -377,15 +434,15 @@ function Root() {
     else setSheet({ k: 'settings' });
   }} /> : null;
 
-  if (g) CP.syncCompanionAccess(g, full);
+  if (g) CP.syncCompanionAccess(g, racing ? false : full);
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.parchment }} />;
   const promptCards = <>{showOffer ? <ReminderCard onTurnOn={turnOnReminders} onNotNow={notNowReminders} /> : null}{moreApps ? <MoreAppsSheet onOpen={openCrossLink} onClose={() => setMoreApps(false)} /> : null}</>;
-  const overlay = sheet?.k === 'packs' ? <PackStore packs={packs} prices={packPrices} onBuy={buyPack} onPlay={playPack} onRestore={restoreUnlock} onClose={() => setSheet(null)} /> : sheet?.k === 'journey' ? <JourneySheet ret={ret} dailyReminder={ret.dailyReminder} onToggleDaily={toggleDailyReminder} onClose={() => setSheet(null)} /> : sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(sheet.k === 'unlock' && sheet.back && gRef.current && screen === 'game' ? { k: sheet.back } : null)} onLegal={openLegal} /> : sheet?.k === 'email' ? <SheetView title="Email updates" onClose={() => setSheet({ k: 'settings' })}><Card>{emailForm('settings')}</Card></SheetView> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
+  const overlay = sheet?.k === 'quiz' ? <SaintQuizSheet quiz={quiz} today={quizDay} onAnswer={(c) => updateQuiz((q) => SQ.answerQuestion(q, SQ.utcDayKey(), c))} onShare={() => { shareQuiz().catch(() => undefined); }} onClose={() => setSheet(null)} /> : sheet?.k === 'race' ? <WorldRaceSheet race={race} week={raceWeek} hasRun={raceRunSaved && race.runWeek === raceWeek} onPlay={() => { startRace().catch(() => undefined); }} onShare={() => { shareRace().catch(() => undefined); }} onAddCode={addRaceCode} onName={(n) => updateRace((r) => ({ ...r, name: WR.cleanName(n) }))} onClose={() => setSheet(null)} /> : sheet?.k === 'packs' ? <PackStore packs={packs} prices={packPrices} onBuy={buyPack} onPlay={playPack} onRestore={restoreUnlock} onClose={() => setSheet(null)} /> : sheet?.k === 'journey' ? <JourneySheet ret={ret} dailyReminder={ret.dailyReminder} onToggleDaily={toggleDailyReminder} onClose={() => setSheet(null)} /> : sheet?.k === 'unlock' ? <Paywall price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onClose={() => setSheet(sheet.k === 'unlock' && sheet.back && gRef.current && screen === 'game' ? { k: sheet.back } : null)} onLegal={openLegal} /> : sheet?.k === 'email' ? <SheetView title="Email updates" onClose={() => setSheet({ k: 'settings' })}><Card>{emailForm('settings')}</Card></SheetView> : sheet?.k === 'settings' || sheet?.k === 'legal' ? <SheetView title={sheet.k === 'settings' ? 'Settings' : sheet.doc === 'privacy' ? 'Privacy Policy' : 'Terms of Use'} onClose={() => setSheet(sheet.k === 'legal' ? { k: 'settings' } : null)}>
     {sheet.k === 'settings' ? <Settings meta={meta} setMeta={updateMeta} onTutorial={() => { setSheet(null); if (gRef.current && screen === 'game') setTutorial(0); else updateMeta((m) => ({ ...m, tutorialDone: false })); }} onLegal={(doc) => setSheet({ k: 'legal', doc })} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onRestore={restoreUnlock} onShare={() => share('settings')} onRate={rate} reminders={!!growth?.notif.enabled} onToggleReminders={toggleReminders} reminderNote={reminderNote} onMoreApps={() => setMoreApps(true)} onContact={contact} onGameCenter={() => { openAchievements('default').catch(() => undefined); }} onEmailUpdates={() => { ensureEmail().then(() => { updateEmail((e) => EU.recordEmailEvent(e, 'email_signup_settings_opened', Date.now(), { placement: 'settings' })); setSheet({ k: 'email' }); }).catch(() => undefined); }} /> : <Legal doc={sheet.doc} />}
   </SheetView> : null;
 
   if (screen !== 'game' || !g) return (<SafeAreaView style={{ flex: 1, backgroundColor: C.parchment }}><StatusBar style="dark" />
-    {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} dailyCard={<DailyGoalCard today={today} ret={ret} onPacks={() => setSheet({ k: 'packs' })} onJourney={() => setSheet({ k: 'journey' })} dailyAsk={dailyAsk} onDailyYes={turnOnDailyReminder} onDailyNo={declineDailyReminder} />} emailCard={showEmailCard || (emailCardConfirmation && screen === 'title') ? <View testID="email-updates-card" style={{ backgroundColor: C.white, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.line, marginTop: 16 }}>{emailForm('card')}</View> : null} />
+    {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} extras={<DailyExtrasCard quiz={quiz} race={race} today={quizDay} week={raceWeek} onQuiz={() => setSheet({ k: 'quiz' })} onRace={() => setSheet({ k: 'race' })} />} dailyCard={<DailyGoalCard today={today} ret={ret} onPacks={() => setSheet({ k: 'packs' })} onJourney={() => setSheet({ k: 'journey' })} dailyAsk={dailyAsk} onDailyYes={turnOnDailyReminder} onDailyNo={declineDailyReminder} />} emailCard={showEmailCard || (emailCardConfirmation && screen === 'title') ? <View testID="email-updates-card" style={{ backgroundColor: C.white, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.line, marginTop: 16 }}>{emailForm('card')}</View> : null} />
       : <Setup meta={meta} full={full} packs={packs} onPacks={() => setSheet({ k: 'packs' })} onLocked={() => setSheet({ k: 'unlock' })} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
     {overlay}{promptCards}</SafeAreaView>);
 
@@ -393,14 +450,14 @@ function Root() {
   return (<SafeAreaView style={{ flex: 1, backgroundColor: C.blue }} edges={['top']}><StatusBar style="light" />
     <View style={{ flex: 1, backgroundColor: C.parchment }}>
       <View style={st.header}>
-        <Pressable testID="menu" onPress={() => { saveRun(g); setSaved(g.status === 'playing' ? g : null); setScreen('title'); }} style={st.hbtn}><Text style={st.hbtxt}>{'\u2039'}</Text></Pressable>
+        <Pressable testID="menu" onPress={() => { persist(g); if (racingRef.current) { leaveRace(true); return; } setSaved(g.status === 'playing' ? g : null); setScreen('title'); }} style={st.hbtn}><Text style={st.hbtxt}>{'\u2039'}</Text></Pressable>
         <View style={{ flex: 1, marginLeft: 8 }}><Text numberOfLines={1} style={{ color: C.amber, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 }}>{'ERA ' + E.eraOf(g).n + ' OF 5'}</Text><Text testID="date" numberOfLines={1} style={{ color: C.white, fontSize: 17, fontWeight: '700', fontFamily: SERIF }}>{E.dateLabel(g)}</Text></View>
         {([0, 1, 2] as const).map((v) => <Pressable key={v} testID={'speed-' + v} onPress={() => setSpeed(v)} style={[st.speed, speed === v ? { backgroundColor: C.amber } : null]}><Text style={{ color: speed === v ? C.blue : C.white, fontWeight: '800', fontSize: 14 }}>{v === 0 ? '\u275A\u275A' : v + '\u00d7'}</Text></Pressable>)}
         <Pressable testID="open-settings" onPress={() => setSheet({ k: 'settings' })} style={st.hbtn}><Text style={st.hbtxt}>{'\u2699'}</Text></Pressable>
       </View>
        <View testID="era-banner" style={st.eraBar}><Text style={{ color: C.blue, fontWeight: '800', fontSize: 13, flexShrink: 1 }}>{E.eraBanner(g)}</Text><View style={{ flexDirection: 'row', gap: 4, marginLeft: 8 }}>{ERAS.map((e, i) => <View key={e.id} style={{ width: 22, height: 6, borderRadius: 3, backgroundColor: i < g.era ? C.gold : i === g.era ? C.amber : '#D9D2C2' }} />)}</View></View>
       <Pressable testID="ticker" onPress={() => setSheet({ k: 'chronicle' })} style={st.ticker}><Text style={{ color: C.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1.5 }}>WORLD CHRONICLE</Text><Text numberOfLines={2} style={{ color: C.ink, fontSize: 13, lineHeight: 17, height: 34, marginTop: 2, fontFamily: SERIF }}>{g.ticker[0]?.text ?? ''}</Text></Pressable>
-      {g.status === 'playing' && CN.councilsReady(g).length ? (() => { const ready = CN.councilsReady(g); const active = CN.activeCouncil(g); const c = active ?? ready[0]; return <Pressable testID="council-banner" accessibilityRole="button" onPress={() => setSheet({ k: 'councils' })} style={st.councilBanner}><Text numberOfLines={2} style={{ color: C.blue, fontWeight: '800', fontSize: 13, flex: 1 }}>{(active ? 'Council in session: ' : ready.length > 1 ? ready.length + ' councils ready · ' : 'Council ready: ') + c.name}</Text><Text style={{ color: '#85601B', fontWeight: '800', fontSize: 13 }}>{full ? (active ? 'Continue ›' : 'Convene ›') : 'Full Unlock ›'}</Text></Pressable>; })() : null}
+      {g.status === 'playing' && CN.councilsReady(g).length ? (() => { const ready = CN.councilsReady(g); const active = CN.activeCouncil(g); const c = active ?? ready[0]; return <Pressable testID="council-banner" accessibilityRole="button" onPress={() => setSheet({ k: 'councils' })} style={st.councilBanner}><Text numberOfLines={2} style={{ color: C.blue, fontWeight: '800', fontSize: 13, flex: 1 }}>{(active ? 'Council in session: ' : ready.length > 1 ? ready.length + ' councils ready · ' : 'Council ready: ') + c.name}</Text><Text style={{ color: '#85601B', fontWeight: '800', fontSize: 13 }}>{(racing ? false : full) ? (active ? 'Continue ›' : 'Convene ›') : 'Full Unlock ›'}</Text></Pressable>; })() : null}
       <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => setMapH(Math.round(e.nativeEvent.layout.height))}>{mapH > 0 ? <MapScroller g={g} onRegion={(id) => setSheet({ k: 'region', id })} onSpark={spark} /> : null}</View>
       <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
@@ -426,14 +483,14 @@ function Root() {
     </View>
     {sheet?.k === 'tree' ? <SheetView title="Gifts of Grace" sub={'\u2726 ' + g.grace + ' Grace to spend'} head={<TreeTabs tree={sheet.tree} setTree={(t) => setSheet({ k: 'tree', tree: t })} />} onClose={() => setSheet(null)}><Tree g={g} tree={sheet.tree} sel={sheet.sel} setTree={(t, sel) => setSheet({ k: 'tree', tree: t, sel })} onBuy={buyGift} onWork={buyWork} /></SheetView> : null}
     {sheet?.k === 'region' ? <SheetView title={REGION_BY_ID[sheet.id].name} onClose={() => setSheet(null)}><RegionInspector g={g} id={sheet.id} onMission={mission} onTravel={companionTravel} onCompanions={() => setSheet({ k: 'companions' })} /></SheetView> : null}
-    {sheet?.k === 'companions' && g.status === 'playing' ? <SheetView title="Companions" sub={CP.activeCompanions(g).length + ' of ' + CP.companionCapacity(full) + ' travelling · ✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Companions g={g} full={full} onInvite={(id) => companionAction('companion_invite', id, (s) => CP.recruitCompanion(s, id, fullRef.current))} onRest={(id) => companionAction('companion_rest', id, (s) => CP.restCompanion(s, id))} onTravel={companionTravel} onUnlock={() => setSheet({ k: 'unlock', back: 'companions' })} /></SheetView> : null}
-    {sheet?.k === 'councils' && g.status === 'playing' ? <SheetView key={(g.councils?.active?.id ?? 'list') + '-' + (g.councils?.active?.answers.length ?? 0)} title="Church Councils" sub={'✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Councils g={g} full={full} onConvene={(id) => councilAction('council_convene', id, (s) => CN.conveneCouncil(s, id, fullRef.current))} onAnswer={(i) => councilAction('council_answer', CN.activeCouncil(g)?.id ?? '', (s) => CN.answerCouncil(s, i, fullRef.current))} onConclude={() => concludeCouncil()} onUnlock={() => setSheet({ k: 'unlock', back: 'councils' })} /></SheetView> : null}
+    {sheet?.k === 'companions' && g.status === 'playing' ? <SheetView title="Companions" sub={CP.activeCompanions(g).length + ' of ' + CP.companionCapacity(racing ? false : full) + ' travelling · ✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Companions g={g} full={racing ? false : full} onInvite={(id) => companionAction('companion_invite', id, (s) => CP.recruitCompanion(s, id, fullRef.current))} onRest={(id) => companionAction('companion_rest', id, (s) => CP.restCompanion(s, id))} onTravel={companionTravel} onUnlock={() => setSheet({ k: 'unlock', back: 'companions' })} /></SheetView> : null}
+    {sheet?.k === 'councils' && g.status === 'playing' ? <SheetView key={(g.councils?.active?.id ?? 'list') + '-' + (g.councils?.active?.answers.length ?? 0)} title="Church Councils" sub={'✦ ' + g.grace + ' Grace'} onClose={() => setSheet(null)}><Councils g={g} full={racing ? false : full} onConvene={(id) => councilAction('council_convene', id, (s) => CN.conveneCouncil(s, id, fullRef.current))} onAnswer={(i) => councilAction('council_answer', CN.activeCouncil(g)?.id ?? '', (s) => CN.answerCouncil(s, i, fullRef.current))} onConclude={() => concludeCouncil()} onUnlock={() => setSheet({ k: 'unlock', back: 'councils' })} /></SheetView> : null}
     {sheet?.k === 'regions' ? <SheetView title="Regions" sub={E.litCount(g) + ' of 14 illuminated'} onClose={() => setSheet(null)}>{<><Btn kind="quiet" small testID="share-map" label="Share your world map" onPress={() => share('map')} />{[...REGIONS].sort((a, b) => g.regions[b.id].f - g.regions[a.id].f).map((r) => <Card key={r.id} testID={'row-' + r.id} onPress={() => setSheet({ k: 'region', id: r.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View style={{ flex: 1, paddingRight: 8 }}><T b>{(g.regions[r.id].lit ? '✦ ' : '') + r.name}</T>{g.regions[r.id].war > 0 ? <T s={11} b c={C.danger}>HOLY WAR</T> : g.regions[r.id].closed > 0 ? <T s={11} b c={C.danger}>BORDERS CLOSED</T> : g.regions[r.id].schism > 0 ? <T s={11} b c={C.danger}>SCHISM</T> : g.regions[r.id].rival > 0 ? <T s={11} b c={C.danger}>RIVAL MOVEMENT</T> : g.regions[r.id].persecution > 0 ? <T s={11} b c={C.danger}>PERSECUTED</T> : g.day < g.regions[r.id].boostUntil ? <T s={11} b c={C.gold}>MISSION BOOST</T> : g.day < g.regions[r.id].shieldUntil ? <T s={11} b c={C.green}>SHIELDED</T> : null}</View><T b c={g.regions[r.id].reached ? C.gold : C.sub}>{g.regions[r.id].reached ? pct(g.regions[r.id].f) : 'Not yet reached'}</T></View><Bar v={g.regions[r.id].f / E.diff(g).target} colour={g.regions[r.id].lit ? C.gold : C.blueSoft} /></Card>)}</>}</SheetView> : null}
     {sheet?.k === 'chronicle' ? <SheetView title="World Chronicle" onClose={() => setSheet(null)}>{g.status === 'playing' && CN.councilsForScenario(g).length ? <Btn small kind="quiet" testID="chronicle-councils" label="Church Councils" onPress={() => setSheet({ k: 'councils' })} /> : null}{g.ticker.map((t, i) => <Card key={i}><T s={11} c={C.gold} b>{E.yearLabel(Math.floor(E.yearAt(g.scenario, t.day)))}</T><T serif mt={2}>{t.text}</T></Card>)}</SheetView> : null}
     {campaignLocked(g, full) && g.status === 'playing' && !sheet ? <Paywall era price={price} full={full} onBuy={buyUnlock} onRestore={restoreUnlock} onLegal={openLegal} onClose={() => { saveRun(g); setSaved(g); setScreen('title'); }} /> : g.eraNotice !== null && g.status === 'playing' && !sheet ? <EraCard g={g} onGo={onEra} /> : null}
     {ev && g.status === 'playing' && !sheet && g.eraNotice === null ? <View style={st.scrim}><View testID="event" style={st.modal}><T s={11} b c={C.gold}>{E.eraBanner(g).toUpperCase() + (ev.force ? ' · OPPOSING FORCE' : ' · DECISION')}</T><T s={24} serif b mt={4}>{ev.title}</T><T mt={8} c={C.sub}>{E.eventText(g, ev.body)}</T>
       {(['a', 'b'] as const).map((c) => <Pressable key={c} testID={'choice-' + c} disabled={!E.canAfford(g, c)} onPress={() => choose(c)} style={[st.choice, !E.canAfford(g, c) ? { opacity: 0.45 } : null]}><T b s={17}>{ev[c].label}</T>{E.canAfford(g, c) ? null : <T s={12} c={C.sub} mt={2}>Not enough Grace</T>}{(() => { const q = E.choiceParts(g, c); return <View testID={'parts-' + c} style={{ marginTop: 4 }}>{q.pros.length ? <T s={12} b c={C.green}>{'+ ' + q.pros.map((x) => x.replace(/^\+\s*/, '')).join(' \u00b7 ')}</T> : null}{q.cons.length ? <T s={12} b c={C.danger}>{'\u2212 ' + q.cons.map((x) => x.replace(/^[-\u2212]\s*/, '')).join(' \u00b7 ')}</T> : null}</View>; })()}</Pressable>)}</View></View> : null}
-    {g.status !== 'playing' ? <EndScreen g={g} meta={meta} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onShare={() => share('result')} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
+    {g.status !== 'playing' && racing ? <RaceEndCard result={{ won: g.status === 'won', days: Math.round(g.day), lit: E.litCount(g), faithful: Math.round(E.regionAvgPct(g) * 100) }} best={raceBestNow} week={raceWeek} onBoard={() => leaveRace(true)} onShare={() => { shareRace().catch(() => undefined); }} onAgain={() => { startRace().catch(() => undefined); }} /> : g.status !== 'playing' ? <EndScreen g={g} meta={meta} full={full} onUnlock={() => setSheet({ k: 'unlock' })} onShare={() => share('result')} onAgain={() => { gRef.current = null; setScreen('setup'); }} onHome={() => { gRef.current = null; setScreen('title'); }} /> : null}
     {tutorial >= 0 ? <Tutorial step={tutorial} onNext={() => { if (tutorial >= 3) { setTutorial(-1); updateMeta((m) => ({ ...m, tutorialDone: true })); updateGrowth((g) => GR.markOnboardingComplete(g, Date.now())); } else setTutorial(tutorial + 1); }} /> : null}
     {overlay}
     {promptCards}
@@ -643,7 +700,7 @@ function Companions(p: { g: E.GameState; full: boolean; onInvite: (id: Companion
     {!p.full ? <Card testID="companions-unlock"><T b c={C.blue}>Full Mission Unlock</T><T s={13} c={C.sub} mt={2}>Hanna travels with you for free. Full Mission Unlock opens every companion and lets up to three travel together.</T><Btn small testID="companions-unlock-btn" label="See Full Mission Unlock" onPress={p.onUnlock} /></Card> : null}
   </>;
 }
-function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => void; onNew: () => void; onSettings: () => void; emailCard?: React.ReactNode; dailyCard?: React.ReactNode }) {
+function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => void; onNew: () => void; onSettings: () => void; emailCard?: React.ReactNode; dailyCard?: React.ReactNode; extras?: React.ReactNode }) {
   return <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Pressable testID="title-settings" onPress={p.onSettings} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: 20, color: C.blue }}>{'\u2699'}</Text></Pressable></View>
     <T s={13} b c={C.gold} center mt={6}>{'\u2726  A GLOBAL MISSION  \u2726'}</T>
@@ -654,6 +711,7 @@ function Title(p: { meta: Meta; saved: E.GameState | null; onContinue: () => voi
     {p.saved ? <Btn testID="continue" label={'Continue \u00b7 ' + E.dateLabel(p.saved)} onPress={p.onContinue} /> : null}
     <Btn testID="new-mission" kind={p.saved ? 'blue' : 'gold'} label="New Mission" onPress={p.onNew} />
     {p.dailyCard ?? null}
+    {p.extras ?? null}
     {p.emailCard ?? null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}><Stat label="Missions won" value={String(p.meta.wins)} /><Stat label="Best score" value={String(p.meta.best)} /><Stat label="Saints" value={p.meta.saints.length + '/14'} /></View>
   </ScrollView>;
