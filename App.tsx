@@ -32,7 +32,7 @@ const REMINDER_BODY = 'Your mission is waiting. Continue carrying the light to e
 const APP_STORE_LINK = 'https://apps.apple.com/app/id6846736972';
 const SUPPORT = { email: 'hello@modernlife.studio', privacy: 'https://modernlife.studio/spread-the-gospel-privacy-policy/', terms: 'https://modernlife.studio/terms/' };
 type Sheet = null | { k: 'packs' } | { k: 'journey' } | { k: 'tree'; tree: TreeId; sel?: string } | { k: 'region'; id: RegionId } | { k: 'regions' } | { k: 'chronicle' } | { k: 'settings' } | { k: 'email' } | { k: 'legal'; doc: 'privacy' | 'terms' } | { k: 'unlock'; back?: 'companions' | 'councils' } | { k: 'companions' } | { k: 'councils' };
-const BUILD_LABEL = '1.3.0 (18)';
+const BUILD_LABEL = '1.3.1 (19)';
 const DAILY_TITLE = "Today's mission awaits";
 const DAILY_BODY = 'Your daily goal in Spread the Gospel is ready. A few minutes can carry the light a little further.';
 const PACK_INFO: Record<PackId, { years: string; preview: string }> = {
@@ -298,7 +298,13 @@ function Root() {
       emailWrites.current = emailWrites.current.then(() => EU.saveEmailUpdates(growthStore, n)).catch(() => undefined);
     }).catch(() => undefined);
   };
-  useEffect(() => { ensureEmail().catch(() => undefined); }, []);
+  useEffect(() => {
+    ensureEmail().then((x) => EU.startEmailSignups(growthStore, x.subscribed)).then((o) => {
+      if (o && (o.kind === 'pending' || o.kind === 'already_subscribed')) {
+        updateEmail((e) => e.subscribed ? e : EU.recordEmailEvent(EU.markEmailSubscribed(e, Date.now()), 'email_signup_succeeded', Date.now(), { result: o.kind }));
+      }
+    }).catch(() => undefined);
+  }, []);
   useEffect(() => {
     const until = emailState?.dismissedUntil ?? 0; const wait = until - Date.now();
     if (wait <= 0) return;
@@ -353,20 +359,21 @@ function Root() {
   const paywallVisible = sheet?.k === 'unlock' || (!!g && screen === 'game' && campaignLocked(g, full) && g.status === 'playing' && !sheet);
   useEffect(() => { if (paywallVisible) trackGrowth('paywall_view', { placement: sheet?.k === 'unlock' ? 'sheet' : 'era_gate' }); }, [paywallVisible]);
 
+  const [emailCardConfirmation, setEmailCardConfirmation] = useState(false);
   const emailOutcome = (placement: 'card' | 'settings') => (o: EU.SubscribeOutcome) => {
-    if (o.kind === 'invalid') return;
+    if (o.kind === 'invalid' || o.kind === 'busy') return;
+    const accepted = o.kind === 'pending' || o.kind === 'already_subscribed';
+    if (accepted && placement === 'card') setEmailCardConfirmation(true);
     updateEmail((e) => {
       const now = Date.now();
       let n = EU.recordEmailEvent(e, 'email_signup_submitted', now, { placement });
-      if (o.kind === 'subscribed') n = EU.recordEmailEvent(EU.markEmailSubscribed(n, now), 'email_signup_succeeded', now, { placement });
-      else if (o.kind === 'fallback') n = EU.recordEmailEvent({ ...n, browserOpened: true }, 'email_signup_fallback_opened', now, { placement });
+      if (accepted) n = EU.recordEmailEvent(EU.markEmailSubscribed(n, now), 'email_signup_succeeded', now, { placement });
       else n = EU.recordEmailEvent(n, 'email_signup_failed', now, { placement });
       return n;
     });
   };
-  const confirmEmail = () => updateEmail((e) => EU.recordEmailEvent(EU.markEmailSubscribed(e, Date.now()), 'email_signup_succeeded', Date.now(), { placement: 'confirmation' }));
-  const emailForm = (placement: 'card' | 'settings') => emailState ? <EmailUpdatesForm palette={EMAIL_PALETTE} subscribed={emailState.subscribed} browserOpened={!!emailState.browserOpened} placement={placement} openFallback={openInAppBrowser} onOutcome={emailOutcome(placement)} onConfirmSubscribed={() => { confirmEmail(); if (placement === 'settings') setSheet({ k: 'settings' }); }} dismissLabel={placement === 'card' ? EU.EMAIL_COPY.notNow : EU.EMAIL_COPY.close} onDismiss={() => {
-    if (placement === 'card') updateEmail((e) => e.subscribed ? e : EU.dismissEmailCard(e, Date.now()));
+  const emailForm = (placement: 'card' | 'settings') => emailState ? <EmailUpdatesForm palette={EMAIL_PALETTE} subscribed={emailState.subscribed} placement={placement} onOutcome={emailOutcome(placement)} dismissLabel={placement === 'card' ? EU.EMAIL_COPY.notNow : EU.EMAIL_COPY.close} onDismiss={() => {
+    if (placement === 'card') { setEmailCardConfirmation(false); updateEmail((e) => e.subscribed ? e : EU.dismissEmailCard(e, Date.now())); }
     else setSheet({ k: 'settings' });
   }} /> : null;
 
@@ -378,7 +385,7 @@ function Root() {
   </SheetView> : null;
 
   if (screen !== 'game' || !g) return (<SafeAreaView style={{ flex: 1, backgroundColor: C.parchment }}><StatusBar style="dark" />
-    {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} dailyCard={<DailyGoalCard today={today} ret={ret} onPacks={() => setSheet({ k: 'packs' })} onJourney={() => setSheet({ k: 'journey' })} dailyAsk={dailyAsk} onDailyYes={turnOnDailyReminder} onDailyNo={declineDailyReminder} />} emailCard={showEmailCard ? <View testID="email-updates-card" style={{ backgroundColor: C.white, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.line, marginTop: 16 }}>{emailForm('card')}</View> : null} />
+    {screen === 'title' ? <Title meta={meta} saved={saved} onContinue={resume} onNew={() => setScreen('setup')} onSettings={() => setSheet({ k: 'settings' })} dailyCard={<DailyGoalCard today={today} ret={ret} onPacks={() => setSheet({ k: 'packs' })} onJourney={() => setSheet({ k: 'journey' })} dailyAsk={dailyAsk} onDailyYes={turnOnDailyReminder} onDailyNo={declineDailyReminder} />} emailCard={showEmailCard || (emailCardConfirmation && screen === 'title') ? <View testID="email-updates-card" style={{ backgroundColor: C.white, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: C.line, marginTop: 16 }}>{emailForm('card')}</View> : null} />
       : <Setup meta={meta} full={full} packs={packs} onPacks={() => setSheet({ k: 'packs' })} onLocked={() => setSheet({ k: 'unlock' })} setup={setup} setSetup={setSetup} onBack={() => setScreen('title')} onStart={start} />}
     {overlay}{promptCards}</SafeAreaView>);
 
@@ -698,7 +705,7 @@ function Settings(p: { meta: Meta; setMeta: (fn: (m: Meta) => Meta) => void; onT
   </>;
 }
 function Legal(p: { doc: 'privacy' | 'terms' }) {
-  const body = p.doc === 'privacy' ? 'Spread the Gospel does not sell your personal data. Your progress, scores and settings are stored on your device. There are no accounts, no advertising and no tracking. If you choose to sign up for email updates, your email address is sent to Modern Life through Substack, which sends you new prayers, games and updates. Signing up is optional, and you can unsubscribe at any time using the link in any email. If you connect Game Center, your achievements and scores are shared with Apple Game Center. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. The optional Full Mission Unlock is a one-time in-app purchase made through the App Store and governed by the Apple Media Services Terms and Conditions. It can be restored free of charge from Settings on any device signed in to the same Apple Account.';
+  const body = p.doc === 'privacy' ? 'Spread the Gospel does not sell your personal data. Your progress, scores and settings are stored on your device. There are no accounts, no advertising and no tracking. If you choose to sign up for email updates, your email address is sent to Modern Life’s own website, modernlife.studio, which sends you new prayers, games and updates. If the sign-up cannot be sent, the app saves your address on this device and tries once more the next time you open it. Signing up is optional, and you can unsubscribe at any time using the link in any email. If you connect Game Center, your achievements and scores are shared with Apple Game Center. If you contact us by email, we use your message only to reply.' : 'Spread the Gospel is provided for personal entertainment. Historical and regional details are simplified for play and are not a statement about any real community. You may not copy or redistribute the game. The optional Full Mission Unlock is a one-time in-app purchase made through the App Store and governed by the Apple Media Services Terms and Conditions. It can be restored free of charge from Settings on any device signed in to the same Apple Account.';
   return <><Card><T>{body}</T></Card><Btn kind="quiet" small label={'Read the full ' + (p.doc === 'privacy' ? 'Privacy Policy' : 'Terms') + ' online'} onPress={() => Linking.openURL(p.doc === 'privacy' ? SUPPORT.privacy : SUPPORT.terms).catch(() => undefined)} /></>;
 }
 function UnlockCard(p: { full: boolean; onUnlock: () => void; onRestore: () => Promise<string> }) {

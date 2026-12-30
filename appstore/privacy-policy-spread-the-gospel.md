@@ -13,7 +13,7 @@ Spread the Gospel (“the App”) is published by Thomas Cox, sole trader, tradi
 ## Summary
 
 - The App does not require an account or sign-in.
-- We do not collect or share your personal information unless you choose to subscribe to email updates. If you do, your email address is sent to Substack, our email service provider. We do not sell your personal information.
+- We do not collect or share your personal information unless you choose to subscribe to email updates. If you do, your email address is sent to Modern Life's own website, modernlife.studio. We do not sell your personal information.
 - The App contains no advertising or tracking. Limited records of how you use some App features are stored only on your device.
 - Your progress and settings are stored on your device. If you sign in to Apple Game Center, your achievements and scores are also sent to Apple.
 
@@ -25,11 +25,11 @@ The only personal information we collect through the App is your email address, 
 
 After your third session, the App may offer email updates. You can also sign up at any time under Settings > Email updates.
 
-**What we collect.** If you enter your email address and tap Subscribe, the App opens the subscription page for the Modern Life mailing list on Substack ([modernlifemagazine.substack.com](https://modernlifemagazine.substack.com)) in a browser, with your email address filled in. Your address is sent to Substack when that page opens. Complete the subscription on that page, and follow any confirmation email Substack sends you. The App itself does not save your email address or include it in its on-device activity records. We do not send your game progress to the mailing list.
+**What we collect.** If you enter your email address and tap Subscribe, the App sends it to the Modern Life mailing list on modernlife.studio. We send you a confirmation email and add you only after you confirm. The App stores your email address on your device only if it cannot send your sign-up. It then tries once more the next time you open the App and deletes the saved address. You can also cancel the saved sign-up. Your email address is never included in the App's activity records. We do not send your game progress to the mailing list.
 
 **Why we use it.** We use your email address to send you new prayers, games and other updates from Modern Life. All Modern Life apps that use this mailing list add subscribers to the same list. We send these emails on the basis of your consent. Because the emails may include prayers and Catholic content, subscribing may indicate your interest in or beliefs about the Catholic faith. By choosing to subscribe, you give your explicit consent to use your email address for this purpose. We do not sell your email address or use it for advertising by others.
 
-**Substack as our processor.** We use Substack as our processor to manage the mailing list and deliver these emails on our behalf. When the subscription page connects to Substack, Substack receives standard technical information, such as your IP address and browser or device details, and may use cookies on that page. Substack may process information outside the United Kingdom, including in the United States. Substack also processes some information for its own purposes under its [Privacy Policy](https://substack.com/privacy).
+**How we store your email address.** We keep the mailing list on our own hosting and do not share it. We store your email address, your first name if you give it, where you signed up, the date and time of your sign-up and confirmation, and a hashed version of your IP address to prevent abuse. Sign-ups that are not confirmed are deleted after 30 days.
 
 **How to unsubscribe.** You can unsubscribe at any time by using the unsubscribe link at the bottom of any email we send you, or by emailing [hello@modernlife.studio](mailto:hello@modernlife.studio). Unsubscribing withdraws your consent and stops future email updates from this mailing list, whichever of our apps you subscribed from. It does not affect emails sent before you unsubscribed. Deleting the App removes the information stored on your device but does not unsubscribe you from the mailing list.
 
@@ -43,10 +43,10 @@ To work as you would expect, the App stores the following on your device only:
 - Records and progress – missions played and won, your best score, the saints whose regions you have lit, and whether you have finished the tutorial.
 - Settings – whether sound and haptics are on.
 - Purchase – whether you have the Full Mission Unlock, so the App can open the content you bought.
-- Email updates preferences – whether the email sign-up was shown, dismissed or marked as subscribed, when this happened, and where in the App you used it. Your email address is not stored by the App.
+- Email updates preferences – whether the email sign-up was shown, dismissed or marked as subscribed, when this happened, and where in the App you used it. The App stores your email address only if it cannot send your sign-up, retries once the next time you open the App, and then deletes the saved address. You can cancel the saved sign-up.
 - Other preferences and activity records – reminder settings, session counts and limited records of App feature use.
 
-This information is never sent to us or to any third party. It stays on your device until you delete the App. Depending on your device settings, it may be included in your own device backups (for example, an iCloud or computer backup), which are controlled by you and by Apple under Apple’s own terms.
+This information stays on your device until you delete the App and is never sent to us or to any third party, except for a saved email address that the App retries sending to Modern Life as described above. Depending on your device settings, it may be included in your own device backups (for example, an iCloud or computer backup), which are controlled by you and by Apple under Apple’s own terms.
 
 ## Purchases
 
@@ -68,7 +68,7 @@ The App can offer optional reminders. If you allow notifications, the App schedu
 
 ## Links
 
-The App links to this privacy policy, our Terms, a support email and other Modern Life apps and products. If you choose to sign up for email updates, the App opens the Substack subscription page in a browser within the App, or in your default browser. Other links open in your browser, the App Store or your email app. Those services are governed by their own privacy policies.
+The App links to this privacy policy, our Terms, a support email and other Modern Life apps and products. If you choose to sign up for email updates, the App sends your email address to modernlife.studio. Links open in your browser, the App Store or your email app. Those services are governed by their own privacy policies.
 
 ## Children
 

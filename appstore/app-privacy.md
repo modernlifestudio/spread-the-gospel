@@ -4,7 +4,7 @@ Answer from 1.0.4: **Contact Info → Email Address**, **Linked to You**, **Deve
 This is required even though email sign-up is optional.
 
 Basis:
-- Optional email sign-up: the player's email address is sent to the Modern Life Substack (modernlifemagazine.substack.com) to send new prayers, games and updates. The app does not store the email address or write it to analytics; it stores only subscription and dismissal flags.
+- Optional email sign-up: the player's email address is sent to Modern Life's own website (modernlife.studio) to send new prayers, games and updates. The app stores the email address on the device only to retry a failed sign-up once on the next launch, and never writes it to analytics; it also stores subscription and dismissal flags.
 - No analytics, crash-reporting, advertising or tracking SDKs are in package.json.
 - Progress, settings and the unlock flag are stored only on the device (AsyncStorage).
 - If the player connects Game Center, achievements and scores are reported to Apple Game Center.

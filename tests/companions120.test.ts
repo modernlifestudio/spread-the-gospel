@@ -210,10 +210,10 @@ describe('Missionary companions 1.2.0', () => {
     const signing = fs.readFileSync('ci/codemagic_signing.py', 'utf8');
     expect(yaml).toContain("xcode: '26.6'");
     expect(yaml).toContain('xcodebuild -exportArchive');
-    expect(yaml).toContain('a.version !== "1.3.0" || a.ios.buildNumber !== "18"');
+    expect(yaml).toContain('a.version !== "1.3.1" || a.ios.buildNumber !== "19"');
     expect(signing).toContain('opts["testFlightInternalTestingOnly"] = False');
     expect(signing).toContain('assert opts.get("method") == "app-store"');
-    expect(signing).toContain('VERSION = "1.3.0"');
-    expect(signing).toContain('BUILD = "18"');
+    expect(signing).toContain('VERSION = "1.3.1"');
+    expect(signing).toContain('BUILD = "19"');
   });
 });

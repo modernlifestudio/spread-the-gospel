@@ -35,8 +35,8 @@ CERT_SHA256 = "6c2926bdf7d1597f3fa93a0dc9d0805b46596c491bceab11511be3596bb11659"
 # ---- per-app settings ----
 APP_NAME = "Spread the Gospel"
 BUNDLE = "com.modernlifestudio.spreadthegospel"
-VERSION = "1.3.0"
-BUILD = "18"
+VERSION = "1.3.1"
+BUILD = "19"
 PROFILE_NAME = "GHA Spread the Gospel AppStore GameCenter"
 PROFILE_UUID = "584b03f9-0a36-4b80-a596-3b50aa4db138"
 REQUIRED_ENTITLEMENTS = ["com.apple.developer.game-center"]

@@ -1,9 +1,9 @@
 /**
- * Optional email updates sign-up (Modern Life Substack list). Shared module: the same file is
- * copied into each app under modules/email-updates. Pure logic plus an injectable fetch, so it
- * can be unit tested without React Native. The email address is sent only to the Substack
- * subscribe endpoint; it is never stored on the device and never written to analytics.
+ * Optional email updates sign-up (Modern Life's own mailing list on modernlife.studio).
+ * Pure logic plus an injectable fetch, so it can be unit tested without React Native.
+ * The email address is stored on the device only while waiting for one retry, and is never written to analytics.
  */
+import { createSignupClient, type FetchLike, type SignupClient, type SignupOutcome } from './emailSignup';
 
 export interface KeyValueStore {
   getItem(key: string): Promise<string | null>;
@@ -12,9 +12,10 @@ export interface KeyValueStore {
 
 export const EMAIL_UPDATES_KEY = 'modernlife-email-updates-v1';
 
-export const SUBSTACK_BASE = 'https://modernlifemagazine.substack.com';
-/** Same endpoint Substack's own no-JavaScript embed form posts to. */
-export const SUBSTACK_SUBSCRIBE_URL = SUBSTACK_BASE + '/api/v1/free?nojs=true';
+export const EMAIL_SUBSCRIBE_URL = 'https://modernlife.studio/api/subscribe.php';
+export const EMAIL_LIST = 'modernlife';
+export const EMAIL_SOURCE = 'spread-the-gospel-ios';
+export const EMAIL_SIGNUP_KEY = 'spread-the-gospel-ios-email-signup-v2';
 
 export const EMAIL_MIN_SESSION = 3;
 export const EMAIL_DISMISS_DAYS = 30;
@@ -24,14 +25,17 @@ export const EMAIL_COPY = {
   title: 'Email updates',
   body: 'Get new prayers, games and updates from Modern Life by email.',
   placeholder: 'Your email address',
-  consent: 'By subscribing you agree to receive emails from Modern Life. Unsubscribe at any time.',
+  consent: 'Modern Life saves your email address on its own website, and you can unsubscribe at any time.',
   subscribe: 'Subscribe',
   notNow: 'Not now',
   close: 'Close',
   invalid: 'Please enter a valid email address.',
-  success: 'Thank you. Please check your inbox to confirm your subscription.',
-  fallback: 'Please finish subscribing on the page that opened.',
-  confirm: 'I have subscribed',
+  success: 'Check your email to confirm',
+  already: "You're already subscribed",
+  queued: "We couldn't reach the server. We've saved your email address and will try once more the next time you open the app.",
+  retryFailed: "We couldn't sign you up. Please check your connection and try again.",
+  rateLimited: 'Too many attempts. Please try again later.',
+  cancel: 'Cancel saved sign-up',
   error: 'Could not subscribe just now. Please try again later.',
   subscribed: 'You are subscribed to email updates. Thank you!',
 } as const;
@@ -56,8 +60,6 @@ export interface EmailUpdatesState {
   v: 1;
   subscribed: boolean;
   subscribedAt: number | null;
-  /** The subscription page was opened; the player confirms completion. */
-  browserOpened?: boolean;
   /** "Not now" hides the card until this time. */
   dismissedUntil: number;
   dismissals: number;
@@ -78,7 +80,6 @@ export function normaliseEmailUpdates(raw: unknown): EmailUpdatesState {
     v: 1,
     subscribed: r.subscribed === true,
     subscribedAt: typeof r.subscribedAt === 'number' ? r.subscribedAt : null,
-    ...(r.browserOpened === true ? { browserOpened: true } : {}),
     dismissedUntil: typeof r.dismissedUntil === 'number' ? r.dismissedUntil : 0,
     dismissals: typeof r.dismissals === 'number' ? r.dismissals : 0,
     events: Array.isArray(r.events) ? r.events.filter((e) => e && EMAIL_EVENTS.includes(e.name)).slice(-EMAIL_EVENT_CAP) : [],
@@ -124,6 +125,7 @@ export function dismissEmailCard(s: EmailUpdatesState, now: number): EmailUpdate
 }
 
 export function markEmailSubscribed(s: EmailUpdatesState, now: number): EmailUpdatesState {
+  if (s.subscribed) return s;
   return { ...s, subscribed: true, subscribedAt: s.subscribedAt ?? now };
 }
 
@@ -137,60 +139,52 @@ export function isValidEmail(input: string): boolean {
   return /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/.test(e);
 }
 
-export function subscribeFallbackUrl(email: string): string {
-  return SUBSTACK_BASE + '/subscribe?email=' + encodeURIComponent(normaliseEmail(email));
+export type { FetchLike, SignupOutcome };
+export type SubscribeOutcome = SignupOutcome;
+
+export function createEmailSignupClient(store: KeyValueStore, fetchFn?: FetchLike, timeoutMs?: number): SignupClient {
+  return createSignupClient({
+    store, key: EMAIL_SIGNUP_KEY, endpoint: EMAIL_SUBSCRIBE_URL,
+    list: EMAIL_LIST, source: EMAIL_SOURCE, isValid: isValidEmail, fetchFn, timeoutMs,
+  });
 }
 
-export type SubscribeOutcome =
-  | { kind: 'invalid' }
-  | { kind: 'subscribed' }
-  | { kind: 'fallback'; url: string; reason: string }
-  | { kind: 'error'; reason: string };
+let currentClient: SignupClient | null = null;
+const configurationListeners = new Set<() => void>();
+export function getEmailSignupClient(): SignupClient | null { return currentClient; }
+export function listenEmailSignupClient(listener: () => void): () => void {
+  configurationListeners.add(listener);
+  return () => { configurationListeners.delete(listener); };
+}
 
-export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ status: number; url?: string; text(): Promise<string> }>;
-
-/**
- * Primary path: open the Substack subscribe page in the in-app browser.
- * A direct POST is only an optional first attempt. Any failure silently falls through to the browser.
- */
-export const DIRECT_ATTEMPT_TIMEOUT_MS = 4000;
-
-export async function subscribeByEmail(input: string, fetchFn: FetchLike | undefined, openFallback: (url: string) => Promise<boolean>, timeoutMs = DIRECT_ATTEMPT_TIMEOUT_MS): Promise<SubscribeOutcome> {
-  if (!isValidEmail(input)) return { kind: 'invalid' };
-  const email = normaliseEmail(input);
-  let reason = 'browser';
-  if (fetchFn) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const attempt = async (): Promise<boolean> => {
-        const res = await fetchFn(SUBSTACK_SUBSCRIBE_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'text/html,application/json' },
-          body: 'email=' + encodeURIComponent(email),
-        });
-        const status = res.status;
-        if (status >= 200 && status < 300) {
-          let body = '';
-          try { body = await res.text(); } catch { body = ''; }
-          const bad = /went terribly wrong|captcha|challenge-platform/i.test(body) || /\/error/i.test(res.url ?? '');
-          if (!bad) return true;
-          reason = 'error_page';
-        } else {
-          reason = 'http_' + status;
-        }
-        return false;
-      };
-      const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => { reason = 'timeout'; resolve(false); }, timeoutMs); });
-      if (await Promise.race([attempt(), timeout])) return { kind: 'subscribed' };
-    } catch {
-      reason = 'network';
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-    }
+/** Starts the single launch retry, if an earlier sign-up could not be sent. */
+export function startEmailSignups(store: KeyValueStore, legacySubscribed: boolean): Promise<SubscribeOutcome | null> {
+  if (!currentClient) {
+    currentClient = createEmailSignupClient(store);
+    for (const l of configurationListeners) l();
   }
-  const url = subscribeFallbackUrl(email);
-  try {
-    if (await openFallback(url)) return { kind: 'fallback', url, reason };
-  } catch { /* ignore */ }
-  return { kind: 'error', reason };
+  const client = currentClient;
+  return (async () => {
+    try {
+      await client.load();
+      if (legacySubscribed) {
+        await client.cancel();
+        const status = client.get()?.status;
+        return status ? { kind: status } as SubscribeOutcome : null;
+      }
+      return await client.retryOnLaunch();
+    } catch { return null; }
+  })();
+}
+
+export async function subscribeByEmail(input: string, fetchFn?: FetchLike, firstName?: string, client: SignupClient | null = currentClient): Promise<SubscribeOutcome> {
+  if (!isValidEmail(normaliseEmail(input))) return { kind: 'invalid' };
+  if (!client) return { kind: 'error', reason: 'not_ready' };
+  return client.submit(normaliseEmail(input), firstName, fetchFn);
+}
+
+export function rateLimitMessage(seconds: number | null): string {
+  if (!seconds || seconds <= 0) return EMAIL_COPY.rateLimited;
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return 'Too many attempts. Please try again in ' + minutes + (minutes === 1 ? ' minute.' : ' minutes.');
 }

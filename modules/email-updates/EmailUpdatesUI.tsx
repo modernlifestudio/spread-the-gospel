@@ -1,10 +1,11 @@
 /**
- * Optional email updates card and Settings sheet. Shared module (modules/email-updates).
- * Minimal layout: one line of copy, one email field, a consent line, Subscribe and Not now.
+ * Optional email updates card and Settings form. Shared module (modules/email-updates).
+ * Minimal layout: one line of copy, one email field, a privacy line, Subscribe and Not now.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { EMAIL_COPY, isValidEmail, subscribeByEmail, type FetchLike, type SubscribeOutcome } from './emailUpdates';
+import { EMAIL_COPY, getEmailSignupClient, isValidEmail, listenEmailSignupClient, normaliseEmail, rateLimitMessage, subscribeByEmail, type FetchLike, type SubscribeOutcome } from './emailUpdates';
+import type { SignupClient } from './emailSignup';
 
 export interface EmailPalette {
   card: string;
@@ -22,54 +23,87 @@ export interface EmailFormProps {
   palette: EmailPalette;
   subscribed: boolean;
   placement: 'card' | 'settings';
-  /** Supply only to try a direct request before opening the subscribe page. */
   fetchFn?: FetchLike;
-  browserOpened?: boolean;
-  onConfirmSubscribed?: () => void;
-  openFallback: (url: string) => Promise<boolean>;
   onOutcome: (outcome: SubscribeOutcome) => void;
   onDismiss: () => void;
   dismissLabel: string;
 }
 
-
 export function EmailUpdatesForm(p: EmailFormProps) {
   const k = p.palette;
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
-  const submitting = useRef(false);
-  const [opened, setOpened] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'good' | 'error' } | null>(null);
-  const [done, setDone] = useState(p.subscribed);
+  const [client, setClient] = useState<SignupClient | null>(getEmailSignupClient());
+  const [, setRevision] = useState(0);
+  const locked = useRef(false);
+
+  useEffect(() => {
+    const sync = () => setClient(getEmailSignupClient());
+    const off = listenEmailSignupClient(sync);
+    sync();
+    return off;
+  }, []);
+  useEffect(() => {
+    if (!client) return;
+    const off = client.listen(() => setRevision((n) => n + 1));
+    setRevision((n) => n + 1);
+    return off;
+  }, [client]);
+
+  const saved = client?.get();
+  const done = p.subscribed || !!saved?.status;
 
   const submit = async () => {
-    if (submitting.current) return;
-    if (!isValidEmail(email)) { setMsg({ text: EMAIL_COPY.invalid, tone: 'error' }); p.onOutcome({ kind: 'invalid' }); return; }
-    submitting.current = true; setBusy(true); setMsg(null);
+    if (locked.current || done) return;
+    if (!isValidEmail(normaliseEmail(email))) {
+      setMsg({ text: EMAIL_COPY.invalid, tone: 'error' });
+      p.onOutcome({ kind: 'invalid' });
+      return;
+    }
+    locked.current = true;
     Keyboard.dismiss();
-    let outcome: SubscribeOutcome;
-    try { outcome = await subscribeByEmail(email, p.fetchFn, p.openFallback); }
-    catch { outcome = { kind: 'error', reason: 'unexpected' }; }
-    submitting.current = false; setBusy(false);
-    if (outcome.kind === 'fallback') setOpened(true);
-    if (outcome.kind === 'subscribed') { setDone(true); setMsg({ text: EMAIL_COPY.success, tone: 'good' }); }
-    else if (outcome.kind === 'fallback') setMsg({ text: EMAIL_COPY.fallback, tone: 'good' });
-    else if (outcome.kind === 'invalid') setMsg({ text: EMAIL_COPY.invalid, tone: 'error' });
-    else setMsg({ text: EMAIL_COPY.error, tone: 'error' });
-    p.onOutcome(outcome);
+    setBusy(true); setMsg(null);
+    try {
+      const outcome = await subscribeByEmail(email, p.fetchFn);
+      if (outcome.kind === 'pending') setMsg({ text: EMAIL_COPY.success, tone: 'good' });
+      else if (outcome.kind === 'already_subscribed') setMsg({ text: EMAIL_COPY.already, tone: 'good' });
+      else if (outcome.kind === 'invalid') setMsg({ text: EMAIL_COPY.invalid, tone: 'error' });
+      else if (outcome.kind === 'rate_limited') setMsg({ text: rateLimitMessage(outcome.retryAfterSeconds), tone: 'error' });
+      else if (outcome.kind === 'queued') setMsg({ text: EMAIL_COPY.queued, tone: 'error' });
+      else setMsg({ text: EMAIL_COPY.error, tone: 'error' });
+      if (outcome.kind === 'pending' || outcome.kind === 'already_subscribed') setEmail('');
+      p.onOutcome(outcome);
+    } catch {
+      setMsg({ text: EMAIL_COPY.error, tone: 'error' });
+      p.onOutcome({ kind: 'error', reason: 'unexpected' });
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
   };
 
   const button = (label: string, onPress: () => void, primary: boolean, id: string) => (
-    <Pressable testID={id} accessibilityRole="button" onPress={onPress} disabled={busy && primary} style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? k.accent : 'transparent', borderWidth: primary ? 0 : 1, borderColor: k.border, marginHorizontal: 4 }}>
-      {busy && primary ? <ActivityIndicator color={k.accentText} /> : <Text maxFontSizeMultiplier={1.3} style={{ color: primary ? k.accentText : k.text, fontWeight: '700', fontSize: 15 }}>{label}</Text>}
+    <Pressable testID={id} accessibilityRole="button" onPress={onPress} disabled={busy} style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: primary ? k.accent : 'transparent', borderWidth: primary ? 0 : 1, borderColor: k.border, marginHorizontal: 4 }}>
+      {busy && primary ? <ActivityIndicator color={k.accentText} /> : <Text maxFontSizeMultiplier={1.3} style={{ color: primary ? k.accentText : k.text, fontWeight: '700', fontSize: 15, textAlign: 'center' }}>{label}</Text>}
     </Pressable>
   );
 
+  const success = saved?.status === 'pending' ? EMAIL_COPY.success
+    : saved?.status === 'already_subscribed' ? EMAIL_COPY.already : EMAIL_COPY.subscribed;
+  const queued = !!saved?.queue;
+  const errorText = msg?.tone === 'error' ? msg.text
+    : queued ? EMAIL_COPY.queued
+    : saved?.notice === 'invalid' ? EMAIL_COPY.invalid
+    : saved?.notice === 'retry_failed' ? EMAIL_COPY.retryFailed : null;
+  const invalid = errorText === EMAIL_COPY.invalid;
+  const errorView = errorText ? <Text testID="email-updates-error" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3} style={{ color: k.error, marginTop: 6, fontSize: 13 }}>{errorText}</Text> : null;
+
   return (
     <View>
-      <Text maxFontSizeMultiplier={1.3} style={{ color: k.text, fontWeight: '800', fontSize: 17 }}>{EMAIL_COPY.title}</Text>
-      {done || p.subscribed ? (
-        <Text testID="email-updates-subscribed" maxFontSizeMultiplier={1.3} style={{ color: k.good, marginTop: 6, fontSize: 14 }}>{msg?.text ?? EMAIL_COPY.subscribed}</Text>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ color: k.text, fontWeight: '800', fontSize: 17 }}>{EMAIL_COPY.title}</Text>
+      {done ? (
+        <Text testID="email-updates-subscribed" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3} style={{ color: k.good, marginTop: 6, fontSize: 14 }}>{success}</Text>
       ) : (
         <>
           <Text maxFontSizeMultiplier={1.3} style={{ color: k.sub, marginTop: 4, fontSize: 14 }}>{EMAIL_COPY.body}</Text>
@@ -77,6 +111,8 @@ export function EmailUpdatesForm(p: EmailFormProps) {
             testID="email-updates-input"
             value={email}
             onChangeText={(v) => { setEmail(v); if (msg?.tone === 'error') setMsg(null); }}
+            editable={!busy}
+            maxLength={254}
             placeholder={EMAIL_COPY.placeholder}
             placeholderTextColor={k.sub}
             keyboardType="email-address"
@@ -87,20 +123,21 @@ export function EmailUpdatesForm(p: EmailFormProps) {
             returnKeyType="send"
             onSubmitEditing={submit}
             accessibilityLabel="Email address"
-            style={{ marginTop: 10, minHeight: 44, borderWidth: 1, borderColor: k.border, borderRadius: 10, paddingHorizontal: 12, color: k.text, backgroundColor: k.field, fontSize: 16 }}
+            style={{ marginTop: 10, minHeight: 44, borderWidth: 1, borderColor: invalid ? k.error : k.border, borderRadius: 10, paddingHorizontal: 12, color: k.text, backgroundColor: k.field, fontSize: 16 }}
           />
-          <Text maxFontSizeMultiplier={1.3} style={{ color: k.sub, marginTop: 6, fontSize: 12 }}>{EMAIL_COPY.consent}</Text>
+          {invalid ? errorView : null}
+          <Text testID="email-updates-privacy" maxFontSizeMultiplier={1.3} style={{ color: k.sub, marginTop: 6, fontSize: 12 }}>{EMAIL_COPY.consent}</Text>
+          {!invalid ? errorView : null}
+          {queued ? (
+            <Pressable testID="email-updates-cancel" accessibilityRole="button" disabled={busy} onPress={() => { setMsg(null); void client?.cancel(); }} style={{ minHeight: 40, justifyContent: 'center' }}>
+              <Text maxFontSizeMultiplier={1.3} style={{ color: k.sub, fontSize: 14, textDecorationLine: 'underline' }}>{EMAIL_COPY.cancel}</Text>
+            </Pressable>
+          ) : null}
         </>
       )}
-      {msg && !(done || p.subscribed) ? <Text testID="email-updates-message" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3} style={{ color: msg.tone === 'good' ? k.good : k.error, marginTop: 6, fontSize: 13 }}>{msg.text}</Text> : null}
-      {(opened || p.browserOpened) && !(done || p.subscribed) && p.onConfirmSubscribed ? (
-        <Pressable testID="email-updates-confirm" accessibilityRole="button" onPress={p.onConfirmSubscribed} disabled={busy} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ color: k.accent, fontWeight: '700', fontSize: 15 }}>{EMAIL_COPY.confirm}</Text>
-        </Pressable>
-      ) : null}
       <View style={{ flexDirection: 'row', marginTop: 12, marginHorizontal: -4 }}>
-        {done || p.subscribed ? null : button(EMAIL_COPY.subscribe, submit, true, 'email-updates-subscribe')}
-        {button(done || p.subscribed ? EMAIL_COPY.close : p.dismissLabel, p.onDismiss, false, 'email-updates-dismiss')}
+        {done ? null : button(EMAIL_COPY.subscribe, submit, true, 'email-updates-subscribe')}
+        {button(done ? EMAIL_COPY.close : p.dismissLabel, p.onDismiss, false, 'email-updates-dismiss')}
       </View>
     </View>
   );

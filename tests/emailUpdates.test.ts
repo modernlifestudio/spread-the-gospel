@@ -57,46 +57,6 @@ describe('email updates eligibility', () => {
 });
 
 describe('Modern Life subscription', () => {
-  it('opens the encoded Modern Life subscribe page in the browser by default', async () => {
-    const open = vi.fn(async () => true);
-    const out = await EU.subscribeByEmail('  Mary+News@Example.co.uk ', undefined, open);
-    const url = 'https://modernlifemagazine.substack.com/subscribe?email=mary%2Bnews%40example.co.uk';
-    expect(open).toHaveBeenCalledWith(url);
-    expect(out).toMatchObject({ kind: 'fallback', url });
-    expect(new URL(url).searchParams.get('email')).toBe('mary+news@example.co.uk');
-  });
-
-  it('does not send or open anything for an invalid address', async () => {
-    const open = vi.fn(async () => true);
-    const post = vi.fn();
-    expect(await EU.subscribeByEmail('not-an-email', post, open)).toEqual({ kind: 'invalid' });
-    expect(post).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
-  });
-
-  it.each([403, 400, 422, 500])('silently falls through to the browser after HTTP %i', async (status) => {
-    const open = vi.fn(async () => true);
-    const post = vi.fn(async () => ({ status, text: async () => '' }));
-    const out = await EU.subscribeByEmail('a@example.com', post, open);
-    expect(post).toHaveBeenCalledTimes(1);
-    expect(out).toMatchObject({ kind: 'fallback', url: EU.subscribeFallbackUrl('a@example.com') });
-    expect(open).toHaveBeenCalledTimes(1);
-  });
-
-  it('falls through on network errors and timeouts', async () => {
-    const open = vi.fn(async () => true);
-    expect((await EU.subscribeByEmail('a@example.com', async () => { throw new Error('offline'); }, open)).kind).toBe('fallback');
-    expect((await EU.subscribeByEmail('a@example.com', () => new Promise(() => undefined), open, 5)).kind).toBe('fallback');
-    expect(open).toHaveBeenCalledTimes(2);
-  });
-
-  it('records a successful optional direct attempt and reports when the browser cannot open', async () => {
-    const open = vi.fn(async () => false);
-    expect(await EU.subscribeByEmail('a@example.com', async () => ({ status: 200, text: async () => '' }), open)).toEqual({ kind: 'subscribed' });
-    expect(open).not.toHaveBeenCalled();
-    expect((await EU.subscribeByEmail('a@example.com', undefined, open)).kind).toBe('error');
-  });
-
   it('has a permanent Settings entry and discloses email sign-up in the privacy text', () => {
     const app = readFileSync('App.tsx', 'utf8');
     expect(app).toContain('testID="settings-email-updates"');

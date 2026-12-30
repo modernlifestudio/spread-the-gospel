@@ -186,7 +186,7 @@ describe('Church councils 1.3.0', () => {
     expect(app).toContain('testID="council-banner"');
     expect(app).toContain("sheet?.k === 'councils'");
     expect(app).toContain("case 'councils': openRun({ k: 'councils' }); break;");
-    expect(app).toContain("const BUILD_LABEL = '1.3.0 (18)';");
+    expect(app).toContain("const BUILD_LABEL = '1.3.1 (19)';");
     expect(app).toContain('When a council’s year comes');
     expect(app).not.toContain('\\' + 'u2019s year');
     expect(app).toContain('testID="chronicle-councils"');
@@ -194,14 +194,14 @@ describe('Church councils 1.3.0', () => {
     expect(app).toContain('testID="open-companions"');
   });
 
-  it('builds an App Store-eligible export for 1.3.0 (18)', () => {
+  it('builds an App Store-eligible export for 1.3.1 (19)', () => {
     const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
-    expect(app.version).toBe('1.3.0');
-    expect(app.ios.buildNumber).toBe('18');
+    expect(app.version).toBe('1.3.1');
+    expect(app.ios.buildNumber).toBe('19');
     const yaml = fs.readFileSync('codemagic.yaml', 'utf8');
     const signing = fs.readFileSync('ci/codemagic_signing.py', 'utf8');
-    expect(yaml).toContain('a.version !== "1.3.0" || a.ios.buildNumber !== "18"');
-    expect(signing).toContain('VERSION = "1.3.0"');
-    expect(signing).toContain('BUILD = "18"');
+    expect(yaml).toContain('a.version !== "1.3.1" || a.ios.buildNumber !== "19"');
+    expect(signing).toContain('VERSION = "1.3.1"');
+    expect(signing).toContain('BUILD = "19"');
   });
 });
